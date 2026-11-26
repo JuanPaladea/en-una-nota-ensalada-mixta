@@ -1339,11 +1339,11 @@ function soltarFija(){
   fija = null;
   if(modoAntesDeFija){ modo = modoAntesDeFija; modoAntesDeFija = null; }
 }
-// El desafío de hoy. Si ya se jugó (con la cuenta o en este navegador), al ranking.
+// El desafío de hoy. Si ya se jugó (con la cuenta o en este navegador), se refresca la tarjeta.
 async function jugarDesafio(){
   const d = await traerDesafio(true);
   if(!d){ alert("No pudimos cargar el desafío de hoy. Revisá la conexión y probá de nuevo."); return; }
-  if(d.mio || desafioLocal(d.dia)){ verRanking(10, "", "hoy", "inicio"); return; }
+  if(d.mio || desafioLocal(d.dia)){ if(pantalla==="s-inicio") renderDesafioCard(); return; }
   const f = armarFija("desafio", d.videos, d.inicios, 10, { dia: d.dia });
   // Pasa si la página quedó abierta desde antes de que se sumaran canciones
   if(f.total < 10){ alert("Hay canciones nuevas: recargá la página para jugar el desafío de hoy."); return; }
@@ -2599,7 +2599,7 @@ function goHome(){
   played=[]; brokenIds=new Set(); songNo=1;
   currentSong=null; phase='ready'; answeringTeam=-1; revealed=false;
   turnoExtras++;
-  // Después del desafío, la tarjeta del inicio tiene que mostrar el puesto nuevo
+  // Después del desafío, la tarjeta del inicio tiene que mostrar cómo te fue
   const eraDesafio = fija && fija.tipo==="desafio";
   soltarFija();
   show("s-inicio");

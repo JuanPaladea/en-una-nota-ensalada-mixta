@@ -17,7 +17,7 @@ import { pastilla, indicadorTabs } from "./motion.js";
 import { api, apiInsistente } from "./api.js";
 import { GENRES } from "./data.js";
 import { estadisticas } from "./logros.js";
-import { fechaCorta as fechaDeDia, diaProvisional, olvidarDesafio } from "./fijas.js";
+import { olvidarDesafio } from "./fijas.js";
 import { misLigas, ligasEnMemoria, olvidarLigas, crearLiga, unirseALiga, salirDeLiga, ligaPendiente, sumarPendiente, ligasHtml, LINK_LIGA } from "./ligas.js";
 
 export const cuentasActivas = true;
@@ -32,14 +32,13 @@ const OPCIONES_CANCIONES = [5, 10, 15, 20, 30, 0];  // las mismas que el select 
 export const RANKING_CANCIONES = 10;   // el ranking es solo el de partidas de 10 canciones
 const LIMITE_RANKING = 20;
 // Los de ranking_solo(): la semana arranca el viernes y el mes el 1, a las 0 h de Argentina.
-// "hoy" es otra tabla: la del desafío del día (ranking_desafio).
+// No hay ranking diario: el desafío del día se juega pero no tiene tabla.
 const PERIODOS = [
-  { id: "hoy",     boton: "Hoy",       titulo: "de hoy",    cuando: "hoy" },
   { id: "semana",  boton: "Semana",    titulo: "semanal",   cuando: "esta semana" },
   { id: "mes",     boton: "Mes",       titulo: "mensual",   cuando: "este mes" },
   { id: "siempre", boton: "Histórico", titulo: "histórico", cuando: "" },
 ];
-const periodo = (id)=> PERIODOS.find(p=> p.id === id) || PERIODOS[2];
+const periodo = (id)=> PERIODOS.find(p=> p.id === id) || PERIODOS[1];
 
 let usuario = null;          // { id, nombre } con la sesión abierta
 let partidaFinal = null;     // { id, canciones } de la partida que se acaba de terminar, si entra al ranking
@@ -561,7 +560,7 @@ async function guardarPartida(p){
     throw new Error("partida vencida");
   }
   olvidarCache();
-  const mio = p.dia ? await miFilaDelRanking(p.canciones, "hoy").catch(()=> null) : await miPuesto(p.canciones);
+  const mio = p.dia ? null : await miPuesto(p.canciones);
   track("partida_guardada", {
     canciones_por_partida: p.canciones, puntos, puesto: mio ? Number(mio.puesto) : 0,
     tipo: p.dia ? "desafio" : p.duelo ? "duelo" : "comun",
@@ -580,10 +579,8 @@ async function guardarPendiente(){
   if(!p || !p.id || Date.now() - (p.cuando || 0) > PENDIENTE_VENCE_MS) return;
   try{
     const { puntos } = await guardarPartida(p);
-    if(p.dia) verRanking(p.canciones, puntos === null
-      ? "Ya habías jugado el desafío de hoy con tu cuenta: vale tu primer intento."
-      : "Guardamos tu desafío 🎧", "hoy", "guardado");
-    else if(p.canciones === RANKING_CANCIONES && !p.duelo && p.modo !== "artista")
+    if(p.dia) return;          // el desafío no tiene ranking: queda en tu historial
+    if(p.canciones === RANKING_CANCIONES && !p.duelo && p.modo !== "artista")
       verRanking(p.canciones, "Guardamos tu partida 🎧", "semana", "guardado");
   }catch(e){ console.warn("[cuenta]", e); }
 }
@@ -618,21 +615,19 @@ export async function rankingFinal(resueltas){
   if(p.dia){
     if(!usuario){
       track("invitacion_cuenta", { desde: "final", canciones_por_partida: canciones, tipo: "desafio" });
-      el.innerHTML = `<p class="hint" style="margin:0 0 10px">¿Querés ver en qué puesto quedaste hoy? Entrá y guardamos tu desafío.</p>
+      el.innerHTML = `<p class="hint" style="margin:0 0 10px">¿Querés que tu racha quede en tu cuenta? Entrá y guardamos tu desafío.</p>
         ${botonGoogle("final", "Entrar con Google y guardarlo", "continue_with")}`;
       pintarBotonesGoogle();
       return;
     }
     try{
-      const { puntos, mio } = await guardarPartida(partidaFinal);
+      const { puntos } = await guardarPartida(partidaFinal);
       if(turno !== turnoFinal) return;
       const txt = puntos === null ? "Ya lo habías jugado con tu cuenta: vale tu primer intento"
-        : mio ? `Quedaste <b style="color:var(--amber)">#${mio.puesto}</b> en el desafío de hoy`
-        : "Desafío guardado.";
-      el.innerHTML = `<button type="button" class="tarjeta" style="border:0;padding:0;background:none" onclick="verRanking(${canciones}, '', 'hoy', 'final')">
+        : "Desafío guardado en tu cuenta.";
+      el.innerHTML = `<div class="tarjeta" style="border:0;padding:0;background:none">
           <span class="grow"><span class="eyebrow">Desafío del día</span><span class="tarjeta-t">${txt}</span>
-          <span class="tarjeta-d">Mañana a las 0 h hay canciones nuevas</span></span>
-          <span class="pill amber">Ver ›</span></button>`;
+          <span class="tarjeta-d">Mañana a las 0 h hay canciones nuevas</span></span></div>`;
     }catch(e){
       track("error_cuenta", { donde: "guardar" });
       if(turno !== turnoFinal) return;
@@ -689,19 +684,17 @@ export async function rankingFinal(resueltas){
    ============================================================ */
 const nombreOpcion = (n)=> n ? n + " canciones" : "Sin límite";
 // "con 10 canciones esta semana", "sin límite este mes", "con 5 canciones"
-const deQue = ()=> periodoVisto === "hoy" ? "el desafío de hoy"
-  : (rankingVisto ? "con " + rankingVisto + " canciones" : "sin límite")
+const deQue = ()=> (rankingVisto ? "con " + rankingVisto + " canciones" : "sin límite")
     + (generoVisto ? " de " + nombreGenero(generoVisto) : "")
     + (periodo(periodoVisto).cuando ? " " + periodo(periodoVisto).cuando : "");
 
-// Los dos filtros de arriba de la tabla: el género (no en el desafío del día,
-// que es uno solo para todos) y, si la cuenta tiene ligas, cuál mirar.
+// Los dos filtros de arriba de la tabla: el género y, si la cuenta tiene ligas, cuál mirar.
 function renderFiltros(){
   const el = document.getElementById("rk-filtros");
   const ligas = usuario ? ligasEnMemoria() : [];
   const opcion = (valor, texto, elegido)=> `<option value="${valor}"${valor === elegido ? " selected" : ""}>${esc(texto)}</option>`;
   el.innerHTML = `
-    <label class="rk-filtro"${periodoVisto === "hoy" ? " hidden" : ""}><span>Género</span>
+    <label class="rk-filtro"><span>Género</span>
       <select onchange="filtrarRanking('genero', this.value)">
         ${opcion("", "Todos", generoVisto)}${GENRES.map(g=> opcion(g.id, nombreGenero(g.id), generoVisto)).join("")}
       </select></label>
@@ -717,7 +710,7 @@ function filtrarRanking(cual, valor){
 }
 
 let turnoRanking = 0;
-// per: hoy | semana | mes | siempre; sin él queda el último que se miró
+// per: semana | mes | siempre; sin él queda el último que se miró
 // desde (para Analytics): seccion | inicio | final | guardado | periodo | genero | liga
 // La cantidad de canciones ya no se elige: solo hay ranking de 10 (_canciones se ignora)
 export async function verRanking(_canciones, aviso, per, desde){
@@ -725,10 +718,9 @@ export async function verRanking(_canciones, aviso, per, desde){
   if(PERIODOS.some(p=> p.id === per)) periodoVisto = per;
   if(!usuario) ligaVista = "";
   if(!document.getElementById("s-ranking").classList.contains("on")) mostrar("s-ranking");
-  const hoy = periodoVisto === "hoy";
   track("ranking_visto", {
     canciones_por_partida: rankingVisto, periodo: periodoVisto, desde: desde || "",
-    genero: hoy ? "" : generoVisto, liga: ligaVista ? "si" : "no",
+    genero: generoVisto, liga: ligaVista ? "si" : "no",
   });
   const turno = ++turnoRanking;
   renderFiltros();
@@ -750,12 +742,10 @@ export async function verRanking(_canciones, aviso, per, desde){
   periodos.querySelectorAll("button").forEach(b=> b.setAttribute("aria-pressed", String(b.dataset.per === periodoVisto)));
   pastilla(periodos);
   const liga = ligaVista ? ligasEnMemoria().find(l=> l.id === ligaVista) : null;
-  document.getElementById("rk-titulo").textContent = hoy
-    ? "Desafío de hoy · " + fechaDeDia(diaProvisional())
-    : `Ranking ${periodo(periodoVisto).titulo} · ` + (generoVisto ? nombreGenero(generoVisto) : nombreOpcion(rankingVisto).toLowerCase());
-  document.getElementById("rk-sub").textContent = (liga ? "Liga " + liga.nombre + " · " : "") + (hoy
-    ? "Las mismas 10 canciones para todos · una chance por cuenta"
-    : "Un jugador · el mejor puntaje de cada cuenta" + (periodo(periodoVisto).cuando ? " " + periodo(periodoVisto).cuando : ""));
+  document.getElementById("rk-titulo").textContent =
+    `Ranking ${periodo(periodoVisto).titulo} · ` + (generoVisto ? nombreGenero(generoVisto) : nombreOpcion(rankingVisto).toLowerCase());
+  document.getElementById("rk-sub").textContent = (liga ? "Liga " + liga.nombre + " · " : "")
+    + "Un jugador · el mejor puntaje de cada cuenta" + (periodo(periodoVisto).cuando ? " " + periodo(periodoVisto).cuando : "");
   const podio = document.getElementById("rk-podio");
   const lista = document.getElementById("rk-lista");
   const yo = document.getElementById("rk-yo");
@@ -764,12 +754,12 @@ export async function verRanking(_canciones, aviso, per, desde){
   yo.innerHTML = "";
   try{
     const data = await api(`/ranking?canciones=${rankingVisto}&limite=${LIMITE_RANKING}&periodo=${periodoVisto}`
-      + (generoVisto && !hoy ? "&genero=" + generoVisto : "") + (ligaVista ? "&liga=" + ligaVista : ""));
+      + (generoVisto ? "&genero=" + generoVisto : "") + (ligaVista ? "&liga=" + ligaVista : ""));
     if(turno !== turnoRanking) return;       // cambiaron de pestaña mientras cargaba
     renderYo(data);
     if(!data.length){
       lista.innerHTML = `<p class="rk-vacio">Todavía nadie ${liga ? "de la liga " : ""}jugó ${deQue()}. ¡Podés ser el primero!${
-        generoVisto && !hoy ? "<br>Cuentan las partidas de 10 canciones jugadas solo con ese género." : ""}</p>`;
+        generoVisto ? "<br>Cuentan las partidas de 10 canciones jugadas solo con ese género." : ""}</p>`;
       return;
     }
     const tres = [2, 1, 3].map(p=> data.find(f=> Number(f.puesto) === p)).filter(Boolean);
@@ -785,7 +775,7 @@ export async function verRanking(_canciones, aviso, per, desde){
     // las filas entran escalonadas, después del podio (hasta 10: el resto, todas juntas)
     lista.innerHTML = resto.map((f, i)=> `<div class="rk-row ${f.es_mio ? "mio" : ""}" style="animation-delay:${(0.45 + Math.min(i, 10) * 0.03).toFixed(2)}s">
         <span class="pos">${f.puesto}</span>
-        <span class="nom">${esc(f.nombre)}${f.es_mio ? " <small>(vos)</small>" : ""}${hoy && f.segundos ? cuadritos(f.segundos, true) : ""}</span>
+        <span class="nom">${esc(f.nombre)}${f.es_mio ? " <small>(vos)</small>" : ""}</span>
         <span class="pt">${f.puntos}</span>
       </div>`).join("");
   }catch(e){
@@ -806,10 +796,7 @@ function renderYo(data){
   }
   const mio = data.find(f=> f.es_mio);
   if(!mio){
-    yo.innerHTML = periodoVisto === "hoy"
-      ? `<div class="rk-yo fuera">Todavía no jugaste el desafío de hoy.
-          <button type="button" class="btn mag" onclick="jugarDesafio()">▶ Jugar el desafío</button></div>`
-      : `<div class="rk-yo fuera">Todavía no jugaste ${deQue()} con tu cuenta.</div>`;
+    yo.innerHTML = `<div class="rk-yo fuera">Todavía no jugaste ${deQue()} con tu cuenta.</div>`;
     return;
   }
   const puesto = Number(mio.puesto);

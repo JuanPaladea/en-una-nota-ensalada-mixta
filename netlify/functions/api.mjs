@@ -26,7 +26,7 @@ const COOKIE_NONCE = "eun_n";
 const SESION_SEG = 60 * 60 * 24 * 30;      // la sesión dura 30 días…
 const RENOVAR_SEG = 60 * 60 * 24 * 7;      // …y se renueva si pasaron más de 7 desde que se firmó
 const CANCIONES = [0, 5, 10, 15, 20, 30];  // las mismas que el select de Opciones; 0 = sin límite
-const PERIODOS = ["hoy", "semana", "mes", "siempre"];   // hoy = el desafío del día
+const PERIODOS = ["semana", "mes", "siempre"];   // no hay ranking diario
 const MODOS = ["titulo", "artista"];
 const MOTIVOS = ["no_suena", "otra_cancion", "version", "empieza_mal", "otro"];   // los de public.reportes
 // Lo que se puede escribir sin cuenta (reportes, listas, salas) tiene un tope
@@ -245,9 +245,8 @@ const RUTAS = {
     return json(filas);
   },
 
-  // periodo: hoy (el desafío del día) | semana | mes | siempre · genero: solo
-  // las partidas de esa playlist · liga: solo las cuentas de esa liga (hay que
-  // ser parte). Con periodo=hoy no se miran ni canciones ni genero.
+  // periodo: semana | mes | siempre · genero: solo las partidas de esa
+  // playlist · liga: solo las cuentas de esa liga (hay que ser parte).
   "GET /ranking": async ({ req, url })=>{
     const canciones = Number(url.searchParams.get("canciones"));
     const limite = Math.min(Math.max(Math.trunc(Number(url.searchParams.get("limite"))) || 20, 1), 100);
@@ -263,9 +262,7 @@ const RUTAS = {
       if(!soy.length) return json({ error: "liga" }, 403);
     }
     const yo = s ? s.id : null;
-    const filas = periodo === "hoy"
-      ? await sql()`select * from public.ranking_desafio(public.hoy_ar(), ${limite}::int, ${yo}::uuid, ${liga}::uuid)`
-      : await sql()`select * from public.ranking_solo(${canciones}::smallint, ${limite}::int, ${periodo}::text, ${yo}::uuid, ${genero}::text, ${liga}::uuid)`;
+    const filas = await sql()`select * from public.ranking_solo(${canciones}::smallint, ${limite}::int, ${periodo}::text, ${yo}::uuid, ${genero}::text, ${liga}::uuid)`;
     return json(filas.map(f=> ({ ...f, puesto: Number(f.puesto) })));
   },
 
@@ -282,7 +279,7 @@ const RUTAS = {
     let mio = null;
     if(s){
       const f = (await sql()`select * from public.ranking_desafio(${d.dia}::date, 1, ${s.id}::uuid)`).find(x=> x.es_mio);
-      if(f) mio = { puesto: Number(f.puesto), puntos: f.puntos, segundos: f.segundos };
+      if(f) mio = { puntos: f.puntos, segundos: f.segundos };
     }
     return json({ ...d, jugaron: cuantos[0].n, mio });
   },

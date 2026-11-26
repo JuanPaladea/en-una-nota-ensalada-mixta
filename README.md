@@ -55,11 +55,11 @@ Después se **revela** la canción y el grupo decide si la pegó.
   porcentaje (`src/favoritos.js`). Con cuenta se cuentan los videos de tus partidas de Un jugador;
   sin cuenta, las canciones que sonaron en este navegador en los dos modos. Sin configurar,
   el juego queda igual que antes.
-- **Desafío del día**: las mismas 10 canciones para todos, una sola chance por día y un ranking propio
-  ("Hoy" en el ranking). Las sortea la base a las 0 h de Argentina con una sal que no está en el repo
+- **Desafío del día**: las mismas 10 canciones para todos, una sola chance por día y sin
+  ranking (no hay ranking diario). Las sortea la base a las 0 h de Argentina con una sal que no está en el repo
   (`public.desafio_del_dia()`), con 3 suplentes por si YouTube no pasa alguna, y a todos les suena cada
   una desde el mismo segundo. Sin cuenta se juega igual y el resultado queda en el navegador; con
-  cuenta, además, se ve el puesto y la racha de días.
+  cuenta, además, queda en tu historial y suma a la racha de días.
 - **Duelos por link**: al terminar una partida de Un jugador se puede retar a alguien. Le llega un link
   (`?duelo=…`) y juega exactamente las mismas canciones desde el mismo segundo; al final se ve quién
   ganó y la tabla de todos los que lo jugaron. No hace falta cuenta (se escribe un nombre). Los duelos

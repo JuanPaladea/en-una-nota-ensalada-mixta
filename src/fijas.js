@@ -101,7 +101,7 @@ export const cuadritosHtml = (segundos, chicos)=> `<span class="sqs${chicos ? " 
   `<span class="sq ${s === 0 ? "k" : s === 1 ? "g" : s <= 3 ? "y" : "o"}"></span>`).join("")}</span>`;
 
 // La tarjeta del inicio. d: lo de traerDesafio() · racha: días seguidos.
-// Sin jugar invita; ya jugado muestra cómo te fue y lleva al ranking de hoy.
+// Sin jugar invita; ya jugado muestra cómo te fue (no hay ranking diario).
 export function tarjetaDesafioHtml(d, racha, conCuenta){
   if(!d) return "";
   const mio = d.mio || desafioLocal(d.dia);
@@ -119,16 +119,15 @@ export function tarjetaDesafioHtml(d, racha, conCuenta){
       </button>`;
   }
   // Sin "mio" se jugó en este navegador pero no quedó en ninguna cuenta
-  const puesto = d.mio ? `#${d.mio.puesto} de ${d.jugaron}` : conCuenta ? "Lo jugaste sin tu cuenta" : "Entrá para ver tu puesto";
-  return `<button type="button" class="tarjeta desafio hecho" onclick="verRanking(10, '', 'hoy', 'inicio')">
+  const nota = !d.mio && conCuenta ? "Lo jugaste sin tu cuenta · " : "";
+  return `<div class="tarjeta desafio hecho">
       <span class="grow">
         <span class="eyebrow">Desafío del día · ${fecha}</span>
         <span class="tarjeta-t">Hiciste ${mio.puntos} ${mio.puntos === 1 ? "punto" : "puntos"}</span>
         ${cuadritosHtml(mio.segundos, true)}
-        <span class="tarjeta-d">${puesto}${racha > 1 ? " · " + racha + " días seguidos 🔥" : ""} · mañana hay otro</span>
+        <span class="tarjeta-d">${nota}${racha > 1 ? racha + " días seguidos 🔥 · " : ""}mañana hay otro</span>
       </span>
-      <span class="pill amber">Ranking ›</span>
-    </button>`;
+    </div>`;
 }
 
 /* ============================================================

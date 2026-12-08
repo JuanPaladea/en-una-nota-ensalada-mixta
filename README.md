@@ -28,6 +28,9 @@ Después se **revela** la canción y el grupo decide si la pegó.
   Baladas, Folklore, Infantiles, Pop Nacional, Boy Bands y Pop 2000s, Cachengue y RKT y
   K-Pop). Se pueden combinar géneros.
 - Reproductor **oculto**: la canción suena pero no se ve el título hasta revelarla.
+- Los botones de escuchar van **en la tapa**, grandes y a mano del pulgar: antes de sonar toda la tapa
+  reproduce, y después "1 segundo más" y "Sin cortar" (en Un jugador, escuchar un segundo más) quedan
+  debajo de "¿Quién arriesga?". El fragmento de 1 segundo se corta solo: no hay botón para cortarlo.
 - **Cortar / revelar** con control preciso (pausa y reanuda en el segundo exacto).
 - Al revelar se muestra la **imagen de la canción** (miniatura del video) debajo del título,
   más un fondo difuminado con la misma imagen. Si no se puede cargar, queda solo el texto.
@@ -76,8 +79,6 @@ Después se **revela** la canción y el grupo decide si la pegó.
   baja un escalón, igual que escuchar un segundo más, sin alargar el audio.
 - **Décadas**: un filtro encima de los géneros (60s a 2020s). El año de cada canción es el cuarto
   elemento de su fila en `src/data.js`; las que no lo tienen no entran cuando hay una década elegida.
-- **Tiempo para cantar** (con amigos): 5, 10 o 15 segundos después de elegir quién canta, con cuenta
-  regresiva en la tapa y un pitido al final. No anota nada solo: avisa y el grupo decide.
 - **Pulsadores** (con amigos, `src/sala.js`): se abre una sala con un código de 4 letras, cada equipo
   entra desde su celular (`?sala=…`) y toca **¡YO!**; gana el primero que llega a la base y queda
   elegido en la pantalla del que maneja. No hay conexión en tiempo real: los celulares solo avisan
@@ -118,7 +119,7 @@ Después se **revela** la canción y el grupo decide si la pegó.
   y los clics (`cafecito`, con `desde`: `final`, `inicio` o `cuenta`). Lo que se escanea
   con el QR va directo a Cafecito y no se puede medir desde acá.
 - **Si el audio no arranca, se avisa** (`src/espera.js`): después de apretar "Reproducir", si YouTube tarda la
-  tapa dice que está cargando y, si a los 8 segundos no sonó, en lugar de "Cortar ya" aparecen **Probar de
+  tapa dice que está cargando y, si a los 8 segundos no sonó, en lugar de los botones de siempre aparecen **Probar de
   nuevo** y **Probar con otra canción** (esta última solo si la canción nunca llegó a sonar: si ya se
   escuchó, cambiarla sería esquivar la que no se sabe). Antes la pantalla decía "Sonando…" en silencio.
   En la primera canción de la primera partida, además, se recuerda subir el volumen.
@@ -314,10 +315,10 @@ La medición está en `src/analytics.js` (ID de la propiedad al principio; vací
 | `sala` | Pulsadores | `accion` (abrir · compartir · entrar · pulsar · pulso), `estado`, `equipos`, `numero` |
 | `cancion_reportada` | Se reporta una canción | `motivo`, `video`, `cancion` |
 
-`partida_iniciada` suma `tipo` (desafio · duelo), `decadas`, `adivina`, `tiempo_cantar` y `pulsadores`;
+`partida_iniciada` suma `tipo` (desafio · duelo), `decadas`, `adivina` y `pulsadores`;
 `solo_respuesta`, `pistas` y `adivina`; `ranking_visto`, `genero` y `liga`; `mis_canciones`, las
 acciones `lista_compartida` y `lista_importada`; `compartir`, `que: duelo`; y `preferencia_cambiada`,
-`adivina` y `tiempo_cantar`.
+`adivina`.
 
 `origen` dice de dónde salió la partida: nueva (Armar partida) · repetir · revancha · retomada · desafio ·
 duelo. La revancha no manda `partida_iniciada` (tiene su propio evento): para contar partidas hay que

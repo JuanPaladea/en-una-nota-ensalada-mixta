@@ -40,19 +40,14 @@
   animation:salta .4s var(--ease-back) backwards;animation-delay:calc(var(--i) * 60ms + 80ms)}
 
 /* ---------- La partida ---------- */
-/* Tiempo para cantar: el número en la tapa y una barra que se vacía */
-.cuenta{display:grid;justify-items:center}
-.cuenta b{font-family:var(--f-display);font-weight:800;font-size:clamp(64px,18vw,128px);line-height:1;color:var(--amber);
-  font-variant-numeric:tabular-nums}
-.cuenta b.apura{color:var(--no)}
-.cuenta-barra{display:block;width:min(70%,260px);height:8px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:12px}
-.cuenta-barra span{display:block;height:100%;background:var(--amber);transform-origin:left center}
-
 /* Pistas pedidas, arriba del campo */
 .pistas{display:flex;flex-wrap:wrap;gap:6px}
 .pistas span{border-radius:999px;padding:5px 11px;font-size:13px;font-weight:800;
   background:rgba(37,224,214,.12);color:var(--cyan);border:1px solid rgba(37,224,214,.35)}
-.solo-acc.con-pista{grid-template-columns:1fr 1fr auto}
+.solo-acc.con-pista{grid-template-columns:1fr auto}
+/* "Cantan todos": abajo, qué quiere decir */
+.btn.todos{padding-inline:8px}
+.btn.todos small{display:block;font-size:11.5px;font-weight:700;opacity:.75;margin-top:2px}
 .pista-btn{padding-inline:14px;font-size:20px;line-height:1}
 
 /* Reportar: un botón chico en la esquina de la tapa y su menú, que sale de él */

@@ -461,6 +461,17 @@
   .cover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;
     background:radial-gradient(circle at 50% 40%, #3a1c66, #170b2c);z-index:3}
   .cover .st{font-size:15px;color:var(--muted);letter-spacing:3px;text-transform:uppercase;font-weight:800}
+  /* Los botones de escuchar, en la tapa (accionesTapa en main.js) */
+  .cover > div{width:100%}
+  .tapa-acc{display:flex;justify-content:center;gap:10px;margin-top:12px;animation:sube .28s var(--ease-out) .05s backwards}
+  .tapa-acc:empty{display:none}
+  .tapa-btn{flex:1 1 0;min-width:0;max-width:240px;padding:15px 8px;font-size:16px;white-space:nowrap}
+  .tapa-btn small{display:block;font-size:12px;font-weight:800;opacity:.75;margin-top:1px}
+  .tapa-btn.ghost{background:rgba(12,6,24,.45)}
+  /* Antes de sonar toda la tapa es el botón, y el de adentro es el más grande de la pantalla */
+  .cover.tocable{cursor:pointer}
+  .tapa-play{width:min(100%,340px);padding:20px 26px;font-size:21px;border-radius:999px}
+  .cover.tocable:active .tapa-play{transform:translateY(4px);box-shadow:0 4px 0 rgba(0,0,0,.35)}
   .cover .rev-t{font-family:var(--f-display);font-size:clamp(24px,5vw,38px);font-weight:800;color:var(--amber);margin-top:4px;line-height:1.05}
   .cover .rev-a{font-size:16px;color:var(--paper);opacity:.85;font-weight:700}
   /* Reveal: texto + imagen de la canción debajo */
@@ -512,6 +523,18 @@
     .cover .rev-t{font-size:clamp(30px,6vw,52px)}
     .cover .rev-a{font-size:19px}
   }
+  /* Tapa baja: primero se va el ecualizador, después el texto; los botones quedan */
+  @container (max-height:190px){
+    .cover:has(.tapa-acc:not(:empty)) .eq{display:none}
+    .cover .tapa-acc{margin-top:8px}
+  }
+  @container (max-height:120px){
+    .cover:has(.tapa-acc:not(:empty)) .st{display:none}
+    .cover .tapa-acc{margin-top:0}
+    .cover .tapa-btn{padding-top:11px;padding-bottom:11px}
+    .cover .tapa-btn small{display:inline;margin:0 0 0 4px}
+    .cover .tapa-play{padding-top:14px;padding-bottom:14px}
+  }
   /* la tapa de un celular parado: ocupa media pantalla */
   @container (min-height:440px){
     .cover .eq{height:170px;gap:11px;margin-bottom:22px}
@@ -536,7 +559,7 @@
     color:var(--muted);font-size:13px}
   .sug.on,.sug:hover{border-color:var(--cyan);background:rgba(37,224,214,.12)}
   .sug-nada{margin:0;text-align:center}
-  .solo-acc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .solo-acc{display:grid;grid-template-columns:1fr;gap:10px}
   .tira{margin-left:6px;letter-spacing:1px}
   .tira-fin{font-size:26px;letter-spacing:3px;line-height:1.4;word-break:break-all}
 
@@ -566,27 +589,23 @@
   #s-game .ladder{margin-bottom:10px}
 
   /* Celular con poco alto a la vista: un iPhone SE en Safari deja ~548px con
-     las barras. Con 4 equipos la fila "1 segundo más / Sin cortar" quedaba
+     las barras. Con 4 equipos los últimos botones quedaban
      fuera de cuadro, y en Un jugador las 6 sugerencias empujaban el campo
      para escribir por debajo del borde. La tapa cede lugar (mientras hay
      sugerencias solo dice "¿Cuál es?", así que se oculta) y los botones se
      aprietan un poco. */
   @media (max-width:560px) and (max-height:740px){
     #s-game .stage{min-height:80px;margin-bottom:10px}
-    #s-game:has(.sug) .stage,#s-game:has(.sug) .ladder{display:none}
+    /* mientras hay sugerencias la tapa queda en una franja, con el botón de escuchar más */
+    #s-game:has(.sug) .stage{flex:none;min-height:0;height:66px}
+    #s-game:has(.sug) .ladder{display:none}
+    #s-game:has(.sug) .cover{padding:8px}
     body.playing .controls{gap:8px}
     body.playing .teamgrid{gap:8px;margin-bottom:0}
     body.playing .controls .btn{padding-top:10px;padding-bottom:10px}
     .guess,.sugs{gap:4px}
     .sug{padding-top:8px;padding-bottom:8px}
     .turn .who{font-size:24px}
-  }
-
-  /* Pantallas medianas: los cuatro botones secundarios van de a dos */
-  @media (min-width:561px){
-    #controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
-    #controls > *{grid-column:1/-1}
-    #controls > .row{grid-column:auto}
   }
 
   /* Compu ancha, con amigos: el marcador va en una columna al costado, con los

@@ -189,9 +189,6 @@
             <div id="teams" class="teams"></div>
             <button type="button" class="btn ghost mini" onclick="addTeam()">＋ Agregar equipo</button>
 
-            <div class="lbl">Tiempo para cantar <span class="lbl-info">después de decir ¡YO!</span></div>
-            <div class="seg" id="opt-tiempo" role="group" aria-label="Tiempo para cantar"></div>
-
             <!-- Pulsadores: cada equipo toca ¡YO! en su celular (src/sala.js) -->
             <label class="tog">
               <span>Pulsadores en los celulares<small>Cada equipo toca ¡YO! en el suyo y el juego dice quién fue primero</small></span>
@@ -430,10 +427,11 @@
       <div class="stage">
         <div id="ytplayer"></div>
         <audio id="localaudio" style="display:none"></audio>
-        <div class="cover" id="cover">
+        <!-- Antes de sonar, tocar en cualquier lado de la tapa reproduce (accionesTapa en main.js) -->
+        <div class="cover" id="cover" onclick="tocarTapa()">
           <div>
-            <div class="eq" id="eq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-            <div class="st" id="cover-state">Listo para sonar 🎧</div>
+            <div class="eq paused" id="eq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            <div class="tapa-acc" id="tapa-acc"></div>
           </div>
         </div>
         <!-- Se llena en lo que dura el fragmento que está sonando (barraFragmento en main.js) -->

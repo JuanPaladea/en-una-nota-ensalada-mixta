@@ -103,7 +103,7 @@ export async function compartirSala(){
   catch(_){ prompt("Copiá el link y mandalo al grupo:", url); }
 }
 
-// Un pitido corto cuando alguien pulsa (y cuando se acaba el tiempo para cantar)
+// Un pitido corto cuando alguien pulsa
 let audio = null;
 export function pitido(tono = 880, ms = 160){
   try{

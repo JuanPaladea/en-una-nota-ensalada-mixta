@@ -34,11 +34,9 @@ const LS_ULTIMA = "eun_ultima_v1";
 const LS_PENALTY = "eun_resta_v1";
 const LS_POR_GENERO = "eun_por_genero_v1";
 const LS_ADIVINA = "eun_adivina_v1";     // un jugador: qué se escribe, 'titulo' o 'artista'
-const LS_TIEMPO = "eun_tiempo_v1";       // con amigos: segundos para cantar (0 = sin límite)
 const LS_PARTIDAS = "eun_partidas_v1";   // las últimas partidas de Un jugador de este navegador (estadísticas y logros)
 const LS_PROPIAS = "eun_propias_v2";     // ya se avisó que las canciones propias van con "Mis canciones"
 const OPCIONES_CANCIONES = [5, 10, 15, 20, 30, 0];   // canciones por partida; 0 = sin límite
-const OPCIONES_TIEMPO = [0, 5, 10, 15];              // segundos para cantar; 0 = sin límite
 // Décadas para filtrar: la de 1960 junta todo lo anterior
 const DECADAS = [[1960, "60s"], [1970, "70s"], [1980, "80s"], [1990, "90s"], [2000, "2000s"], [2010, "2010s"], [2020, "2020s"]];
 const MAX_PARTIDAS_LOCALES = 150;
@@ -67,8 +65,6 @@ let modo = load(LS_MODO, "grupo") === "solo" ? "solo" : "grupo";
 let record = load(LS_RECORD, {});         // modo solo: { "10": mejor puntaje con 10 canciones, "a10": lo mismo adivinando el artista, ... }
 // Un jugador: se escribe el título o quién la canta. Se recuerda.
 let adivina = load(LS_ADIVINA, "titulo") === "artista" ? "artista" : "titulo";
-// Con amigos: cuánto tiene para cantar el que arriesga (0 = lo que quiera)
-let tiempoCantar = OPCIONES_TIEMPO.includes(load(LS_TIEMPO, 0)) ? load(LS_TIEMPO, 0) : 0;
 // Décadas elegidas en Armar partida (vacío = todas)
 let decadas = new Set(ultima && Array.isArray(ultima.decadas) ? ultima.decadas.filter(d=> DECADAS.some(x=> x[0]===d)) : []);
 // Partida con las canciones fijas (el desafío del día o un duelo): ver fijas.js
@@ -473,7 +469,7 @@ function elegirModo(m){
   show("s-setup");
 }
 function renderSetup(){
-  renderGenres(); renderDecadas(); renderTeams(); renderMaxSongs(); renderAdivina(); renderTiempo();
+  renderGenres(); renderDecadas(); renderTeams(); renderMaxSongs(); renderAdivina();
   renderPulsadores(); syncPenalty(); updatePoolWarn();
 }
 /* ---- Décadas ----
@@ -514,23 +510,7 @@ function setAdivina(a){
   renderAdivina();
 }
 
-/* ---- Con amigos: tiempo para cantar y pulsadores ---- */
-function renderTiempo(){
-  const el = document.getElementById("opt-tiempo");
-  if(!el.querySelector("button")){
-    el.innerHTML = OPCIONES_TIEMPO.map(n=>
-      `<button type="button" data-n="${n}" onclick="setTiempo(${n})"${n ? "" : ' aria-label="Sin límite de tiempo"'}>${n ? n + " s" : "∞"}</button>`).join("");
-  }
-  el.querySelectorAll("button").forEach(b=> b.setAttribute("aria-pressed", String(Number(b.dataset.n) === tiempoCantar)));
-  pastilla(el);
-}
-function setTiempo(n){
-  if(!OPCIONES_TIEMPO.includes(n)) return;
-  tiempoCantar = n;
-  try{ save(LS_TIEMPO, n); }catch(_){}
-  track("preferencia_cambiada", { tiempo_cantar: n, desde: sinS(pantalla) });
-  renderTiempo();
-}
+/* ---- Con amigos: pulsadores ---- */
 // La sala se abre al prender el interruptor, así ya pueden ir entrando
 // mientras se arma la partida. Sin base (o sin red) el interruptor vuelve atrás.
 function renderPulsadores(){
@@ -1303,7 +1283,6 @@ function startGame(origen){
     canciones_disponibles: pool.length,
     decadas: [...decadas].sort().join(",") || "todas",
     adivina: modo==='solo' ? adivina : "",
-    tiempo_cantar: modo==='grupo' ? tiempoCantar : 0,
     pulsadores: modo==='grupo' && Boolean(salaActual()),
   });
   show("s-game");
@@ -1485,8 +1464,42 @@ function setCover(txt, paused){
   cover.style.background="";
   cover.innerHTML=`<div>
     <div class="eq ${paused?'paused':''}" id="eq"><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-    <div class="st" id="cover-state">${esc(txt)}</div>
+    ${txt ? `<div class="st" id="cover-state">${esc(txt)}</div>` : ""}
+    <div class="tapa-acc" id="tapa-acc"></div>
   </div>`;
+  accionesTapa();
+}
+/* Los botones de escuchar van en la tapa, bien grandes: en el celular es lo
+   que más se toca y queda a mano del pulgar. Antes de sonar, toda la tapa es
+   el botón de reproducir; después, "1 segundo más" y "Sin cortar" van debajo
+   de "¿Quién arriesga?" (en Un jugador, escuchar un segundo más). Con la
+   canción revelada la tapa no tiene #tapa-acc y no se pinta nada. */
+function accionesTapa(){
+  const cover = document.getElementById("cover");
+  const el = document.getElementById("tapa-acc");
+  const listo = phase==='ready' && !sinAudio;
+  cover.classList.toggle("tocable", listo && Boolean(el));
+  if(!el) return;
+  let html = "";
+  if(sinAudio){
+    html = "";
+  } else if(listo){
+    html = `<button type="button" class="btn cyan tapa-play">▶ Reproducir 1 segundo</button>`;
+  } else if(phase==='continuous'){
+    html = `<button type="button" class="btn amber tapa-btn" onclick="stopPlayback()">✋ Detener</button>`;
+  } else if(phase==='decide' && modo==='solo'){
+    const hayMas = segundos < MAX_SEGUNDOS;
+    html = `<button type="button" class="btn amber tapa-btn" onclick="playSnippet()" ${hayMas?'':'disabled'}>${hayMas
+      ? '▶ Escuchar '+(oidos+1)+' segundos <small>vale '+valeConUnoMas()+'</small>' : 'Ya no quedan intentos'}</button>`;
+  } else if(phase==='decide'){
+    html = `<button type="button" class="btn amber tapa-btn" onclick="playSnippet()">▶ 1 segundo más</button>
+      <button type="button" class="btn ghost tapa-btn" onclick="playContinuous()">▶▶ Sin cortar</button>`;
+  }
+  el.innerHTML = html;
+}
+// Antes de sonar se puede tocar en cualquier lado de la tapa
+function tocarTapa(){
+  if(phase==='ready' && !sinAudio && document.getElementById("tapa-acc")) playSnippet();
 }
 
 function newSong(){
@@ -1497,7 +1510,7 @@ function newSong(){
   cerrando = false;
   guardarEnCurso();
   preloadArt(s);
-  pararCuenta(); callarPulsadores(true);
+  callarPulsadores(true);
   seekedThisRound=false; revealed=false; answeringTeam=-1; skipping=false; skipTries=0;
   segundos=0; oidos=0; pistas=[]; fallidos=[]; inicioClip=null; soloRes=null; sugerencias=[]; sinCortar=false;
   mediaStarted=false; continuousMode=false; pauseAfterSnippet=false; clearSnippetTimer();
@@ -1506,7 +1519,7 @@ function newSong(){
   prepareMedia(s);   // se carga mientras leen la pantalla, no cuando aprietan play
   const tot = totalSongs();
   document.getElementById("round-pill").textContent = tot ? ("Canción "+songNo+" de "+tot) : ("Canción "+songNo);
-  setCover("Listo para sonar 🎧", true);
+  setCover("", true);
   renderPhase(); renderBoard();
 }
 
@@ -1545,7 +1558,7 @@ function playSnippet(){
       if(modo==='solo') soloSono(currentSong.id, currentSong.local || currentSong.id!==currentSong.yt);
       escucharPulsadores();
     }
-    else { pauseAfterSnippet=false; phase='ready'; renderPhase(); sinReproductor(); }
+    else { pauseAfterSnippet=false; phase='ready'; setCover("", true); renderPhase(); sinReproductor(); }
   } else {
     if(modo==='solo' && inicioClip!==null) mediaSeek(inicioClip);
     mediaResume(); segundos++; oidos++;
@@ -1571,7 +1584,7 @@ function playContinuous(){
   renderPhase();
   if(!mediaStarted){
     if(mediaStart()){ mediaStarted=true; trackCancion("continuo"); escucharPulsadores(); }
-    else { continuousMode=false; phase='decide'; renderPhase(); sinReproductor(); }
+    else { continuousMode=false; phase='decide'; setCover(modo==='solo' ? "🤔 ¿Cuál es?" : "✋ ¿Quién arriesga?", true); renderPhase(); sinReproductor(); }
   } else { mediaResume(); escucharPulsadores(); }
   if(phase==='continuous') espera.esperar();
 }
@@ -1595,7 +1608,6 @@ function pickTeam(i){
   callarPulsadores();
   answeringTeam=i; skipping=false; phase='answering'; revealed=false;
   renderPhase(); renderBoard();
-  iniciarCuenta();
 }
 function pickAll(){
   clearSnippetTimer(); continuousMode=false;
@@ -1603,53 +1615,13 @@ function pickAll(){
   answeringTeam='all'; skipping=false; phase='answering'; revealed=false;
   allHits=new Set();
   renderPhase(); renderBoard();
-  iniciarCuenta();
 }
 function backToDecide(){
   clearSnippetTimer(); continuousMode=false;
-  pararCuenta();
   phase='decide'; answeringTeam=-1;
   setCover("✋ ¿Quién arriesga?", true);
   renderPhase(); renderBoard();
   escucharPulsadores();
-}
-
-/* ---- Tiempo para cantar ----
-   Con la opción activa, al elegir quién canta arranca una cuenta regresiva
-   en la tapa. No anota nada sola: avisa que se acabó y el grupo decide. */
-let cuentaTimer = null;
-function pararCuenta(){
-  if(cuentaTimer){ clearInterval(cuentaTimer); cuentaTimer = null; }
-}
-function iniciarCuenta(){
-  pararCuenta();
-  if(modo!=='grupo' || !tiempoCantar) return;
-  let quedan = tiempoCantar;
-  const cover = document.getElementById("cover");
-  cover.style.background = "";
-  cover.innerHTML = `<div class="cuenta">
-      <b id="cuenta-n" aria-live="off">${quedan}</b>
-      <div class="st">para cantar</div>
-      <span class="cuenta-barra" aria-hidden="true"><span></span></span>
-    </div>`;
-  // La barra se vacía pareja (es tiempo, no una entrada): lineal y solo con transform
-  animar(cover.querySelector(".cuenta-barra span"), [{ transform: "scaleX(1)" }, { transform: "scaleX(0)" }],
-    { duration: tiempoCantar * 1000, easing: "linear", fill: "forwards" });
-  cuentaTimer = setInterval(()=>{
-    quedan--;
-    const n = document.getElementById("cuenta-n");
-    if(!n || phase!=='answering' || revealed){ pararCuenta(); return; }
-    if(quedan > 0){
-      n.textContent = quedan;
-      if(quedan <= 3){ n.classList.add("apura"); golpe(n); }
-      return;
-    }
-    pararCuenta();
-    setCover("⏰ ¡Tiempo!", true);
-    pitido(440, 450);
-    flash("var(--amber)");
-    temblar(laTapa());
-  }, 1000);
 }
 
 /* ---- Pulsadores (sala.js) ----
@@ -1767,7 +1739,6 @@ function reportar(motivo){
   setTimeout(()=>{ if(menu.isConnected) menu.remove(); }, 1600);
 }
 function revealAnswer(){
-  pararCuenta();
   revealed=true; revealCover();
   mediaResume();   // reanuda para comprobar si la pegó
   renderPhase();
@@ -1792,7 +1763,6 @@ let cerrando = false, siguienteTimer = null;
 function finishRound(){
   if(cerrando) return;
   cerrando = true;
-  pararCuenta();
   mediaStop();
   songNo++;
   renderBoard();
@@ -1815,7 +1785,7 @@ function scoreTeam(i){
   if(typeof idx==='number' && idx>=0 && teams[idx]) teams[idx].score++;
   flash(robo ? "var(--amber)" : "var(--ok)"); finishRound();
 }
-// "Para todos": cantan todos a la vez, así que cada equipo puede pegarla o no.
+// "Cantan todos": cantan todos a la vez, así que cada equipo puede pegarla o no.
 // Se marcan los que la pegaron (+1); el resto erró y, con la resta activa, pierde uno.
 function toggleHit(i){
   allHits.has(i) ? allHits.delete(i) : allHits.add(i);
@@ -1992,43 +1962,49 @@ function resolverSolo(ok){
 // La primera canción de la primera partida en este navegador: lo único que
 // hay que saber antes de apretar reproducir es que dura un segundo.
 const primeraVez = ()=> songNo===1 && jugado.partidas===0;
+// Un jugador: el campo para escribir, "No sé" y la pista. Escuchar más va en
+// la tapa. Mientras suena se ve apagado, para que la pantalla no salte.
+function campoSolo(activo){
+  const artista = modoAdivina()==="artista";
+  const off = activo ? "" : " disabled";
+  const pista = activo && hayPista();
+  // La lista va arriba del campo: en el celular, abajo la tapa el teclado.
+  // Las pistas pedidas quedan a la vista arriba de todo.
+  return `<div class="guess">
+      ${pistas.length ? `<div class="pistas" aria-label="Pistas">${pistas.map(p=> `<span>${esc(textoPista(p))}</span>`).join("")}</div>` : ""}
+      <div id="guess-list" class="sugs" role="listbox" aria-label="${artista ? "Artistas" : "Canciones"} que coinciden"></div>
+      <input type="text" id="guess-in" placeholder="${artista ? "Escribí el artista…" : "Escribí el título…"}" autocomplete="off"
+        autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="${artista ? "Quién la canta" : "Título de la canción"}"
+        oninput="onGuessInput()" onkeydown="onGuessKey(event)"${off}>
+    </div>
+    <div class="solo-acc${pista ? " con-pista" : ""}">
+      <button class="btn ghost" onclick="noSe()"${off}>🏳️ No sé · ver cuál era</button>
+      ${pista ? `<button class="btn ghost pista-btn" onclick="pedirPista()" aria-label="Pedir una pista: baja a ${valeConUnoMas()} puntos" title="Pista · baja a ${valeConUnoMas()}">💡</button>` : ""}
+    </div>`;
+}
 function renderSolo(c, t, sub){
   const pts = (n)=> n + " punto" + (n!==1 ? "s" : "");
   if(phase==='ready'){
     t.textContent="🎧 Escuchá";
     sub.textContent = primeraVez() ? "🔊 Subí el volumen: suena solo 1 segundo" : "Si la sacás con 1 segundo, " + pts(PUNTOS_SOLO[0]);
-    c.innerHTML=`<button class="btn cyan big" onclick="playSnippet()">▶ Reproducir 1 segundo</button>`;
+    c.innerHTML=campoSolo(false);
   } else if(phase==='listening'){
     t.textContent="🎵 Sonando…";
     // Se pinta antes de que playSnippet sume el intento: lo que suena sale del
     // largo del fragmento, no de "segundos" (iba un número atrasado).
     const n = segSonando();
     sub.textContent = n > 1 ? "Desde el mismo punto, " + n + " segundos" : "Escuchá bien…";
-    c.innerHTML=`<button class="btn amber big" onclick="stopPlayback()">✋ Cortar ya</button>`;
+    c.innerHTML=campoSolo(false);
   } else if(phase==='decide'){
     const artista = modoAdivina()==="artista";
     t.textContent = artista ? "🤔 ¿Quién la canta?" : "🤔 ¿Qué canción es?";
     const ultimo = fallidos[fallidos.length-1];
     sub.textContent = (ultimo ? "No era “" + ultimo + "” · " : "") +
       "Ahora vale " + pts(valeAhora()) + " · intento " + segundos + " de " + MAX_SEGUNDOS;
-    const hayMas = segundos < MAX_SEGUNDOS;
-    // La lista va arriba del campo: en el celular, abajo la tapa el teclado.
-    // Las pistas pedidas quedan a la vista arriba de todo.
-    c.innerHTML=`<div class="guess">
-        ${pistas.length ? `<div class="pistas" aria-label="Pistas">${pistas.map(p=> `<span>${esc(textoPista(p))}</span>`).join("")}</div>` : ""}
-        <div id="guess-list" class="sugs" role="listbox" aria-label="${artista ? "Artistas" : "Canciones"} que coinciden"></div>
-        <input type="text" id="guess-in" placeholder="${artista ? "Escribí el artista…" : "Escribí el título…"}" autocomplete="off"
-          autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-label="${artista ? "Quién la canta" : "Título de la canción"}"
-          oninput="onGuessInput()" onkeydown="onGuessKey(event)">
-      </div>
-      <div class="solo-acc${hayPista() ? " con-pista" : ""}">
-        <button class="btn amber" onclick="playSnippet()" ${hayMas?'':'disabled'}>${hayMas ? '▶ Escuchar '+(oidos+1)+' segundos · vale '+valeConUnoMas() : 'Ya no quedan intentos'}</button>
-        <button class="btn ghost" onclick="noSe()">🏳️ No sé · ver cuál era</button>
-        ${hayPista() ? `<button class="btn ghost pista-btn" onclick="pedirPista()" aria-label="Pedir una pista: baja a ${valeConUnoMas()} puntos" title="Pista · baja a ${valeConUnoMas()}">💡</button>` : ""}
-      </div>`;
+    c.innerHTML=campoSolo(true);
     sugerencias = [];
-    // En la compu se escribe directo. En el celular no: el teclado taparía
-    // "Escuchar 2 segundos" justo cuando quizás lo quiere tocar.
+    // En la compu se escribe directo. En el celular no: el teclado abierto
+    // achica la pantalla justo cuando quizás quiere escuchar un segundo más.
     if(window.matchMedia && matchMedia("(pointer:fine)").matches) document.getElementById("guess-in").focus();
   } else if(phase==='answering' && soloRes){
     if(soloRes.ok){
@@ -2073,14 +2049,18 @@ function renderPhase(){
   renderLadder();
   if(sinAudio && enEscucha()) renderSinAudio(c, t, sub);
   else if(modo==='solo') renderSolo(c, t, sub); else renderGrupo(c, t, sub);
-  const fase = [songNo, phase, revealed, answeringTeam, skipping, sinAudio].join("|");
+  accionesTapa();
+  // Antes de elegir, abajo están siempre los mismos botones (apagados mientras
+  // suena): pasar de uno a otro no los hace entrar de nuevo ni mueve la tapa
+  const antes = ['ready','listening','continuous','decide'].includes(phase) ? 'decide' : phase;
+  const fase = [songNo, antes, revealed, answeringTeam, skipping, sinAudio].join("|");
   // los botones, sin desplazarse: están al fondo de la partida y moverlos
   // hacia abajo hacía aparecer la barra de scroll por un instante
   if(fase !== faseVista){ faseVista = fase; entrar(c, 0); }
   if(t.textContent !== tituloAntes) entrar(t.parentElement, 6, 200);
 }
-// El audio no llegó: qué puede ser y cómo seguir. Va en lugar de "Cortar ya",
-// que con la canción en silencio no servía de nada.
+// El audio no llegó: qué puede ser y cómo seguir, en lugar de los botones de
+// siempre, que con la canción en silencio no servían de nada.
 function renderSinAudio(c, t, sub){
   const propia = currentSong && currentSong.local;
   t.textContent = "🔇 No arranca el audio";
@@ -2092,35 +2072,41 @@ function renderSinAudio(c, t, sub){
       ? `<button class="btn ghost" onclick="stopPlayback()">✋ Cortar</button>`
       : `<button class="btn amber" onclick="otraCancion()">⏭ Probar con otra canción</button>`}`;
 }
+// Quién arriesga: un botón por equipo y, abajo, que canten todos o saltearla.
+// Mientras suena se ven apagados, para que la pantalla no salte al cortar.
+function botonesDecidir(activos){
+  const off = activos ? "" : " disabled";
+  // Con un solo equipo "todos a la vez" es lo mismo que elegirlo
+  const todos = teams.length > 1
+    ? `<button class="btn cyan todos" style="flex:1" onclick="pickAll()"${off}>🎤 Cantan todos<small>+1 a cada uno que la pegue</small></button>`
+    : "";
+  return `<div class="teamgrid">`+
+    teams.map((p,i)=>`<button class="btn lime" onclick="pickTeam(${i})"${off}>${esc(p.name)}</button>`).join("")+
+    `</div>
+    <div class="row" style="gap:10px">
+      ${todos}
+      <button class="btn ghost" style="flex:1" onclick="skipSong()"${off}>⏭ Nadie · saltear</button>
+    </div>`;
+}
 function renderGrupo(c, t, sub){
   if(phase==='ready'){
     t.textContent="🎧 Escuchen todos";
     sub.textContent = primeraVez() ? "🔊 Suban el volumen: suena 1 segundo y se corta" : "Suena 1 segundo y se corta. Después, ¿quién arriesga?";
-    c.innerHTML=`<button class="btn cyan big" onclick="playSnippet()">▶ Reproducir 1 segundo</button>`;
+    c.innerHTML=botonesDecidir(false);
   } else if(phase==='listening'){
     t.textContent="🎵 Sonando…";
     sub.textContent="Escuchen bien…";
-    c.innerHTML=`<button class="btn amber big" onclick="stopPlayback()">✋ Cortar ya</button>`;
+    c.innerHTML=botonesDecidir(false);
   } else if(phase==='continuous'){
     t.textContent="🎵 Sonando sin cortar…";
-    sub.textContent="Apretá detener cuando quieran";
-    c.innerHTML=`<button class="btn amber big" onclick="stopPlayback()">✋ Detener</button>`;
+    sub.textContent="Toquen detener cuando quieran";
+    c.innerHTML=botonesDecidir(false);
   } else if(phase==='decide'){
     t.textContent="✋ ¿Quién arriesga?";
     sub.textContent = salaActual()
       ? "Toquen ¡YO! en el celular (sala " + salaActual().codigo + ") — o elijan acá"
       : "Elijan quién canta la que sigue — o escuchen un poco más";
-    c.innerHTML=`<div class="teamgrid">`+
-      teams.map((p,i)=>`<button class="btn lime" onclick="pickTeam(${i})">${esc(p.name)}</button>`).join("")+
-      `</div>
-      <div class="row" style="gap:10px">
-        <button class="btn cyan" style="flex:1" onclick="pickAll()">🤝 Para todos</button>
-        <button class="btn ghost" style="flex:1" onclick="skipSong()">⏭ Nadie · saltear</button>
-      </div>
-      <div class="row" style="gap:10px">
-        <button class="btn amber" style="flex:1" onclick="playSnippet()">▶ 1 segundo más</button>
-        <button class="btn ghost" style="flex:1" onclick="playContinuous()">▶▶ Sin cortar</button>
-      </div>`;
+    c.innerHTML=botonesDecidir(true);
   } else if(phase==='answering'){
     if(skipping){
       t.textContent="⏭ Nadie la pegó";
@@ -2269,7 +2255,7 @@ function renderBoard(){
 }
 
 function endGame(reason){
-  pararCuenta(); callarPulsadores(true);
+  callarPulsadores(true);
   clearTimeout(siguienteTimer); cerrando = false;   // si justo estaba por venir la próxima canción
   olvidarEnCurso();
   try{ mediaStop(); }catch(_){}
@@ -2589,7 +2575,7 @@ function rematch(){
 
 // Volver al menú sin recargar la página: así los equipos (y sus nombres) siguen ahí.
 function goHome(){
-  pararCuenta(); callarPulsadores(true);
+  callarPulsadores(true);
   clearTimeout(siguienteTimer); cerrando = false;
   olvidarEnCurso();
   try{ mediaStop(); }catch(_){}
@@ -2705,14 +2691,14 @@ Object.assign(window, {
   show, irA, volver, elegirModo, repetirUltima, retomarPartida, toggleTodos, setMaxSongs, setPenalty,
   toggleGenre, setModo, addTeam, removeTeam, setTeamName, setLink,
   addCustomSong, removeCustom, onAudioFiles, removeLocal,
-  startGame, playSnippet, playContinuous, stopPlayback, reintentarAudio, otraCancion,
+  startGame, playSnippet, playContinuous, stopPlayback, tocarTapa, reintentarAudio, otraCancion,
   pickTeam, pickAll, backToDecide, skipSong, revealAnswer,
   scoreTeam, toggleHit, scoreHits, scoreAllHit, scoreNone, finishRound, endGame, rematch, goHome,
   onYouTubeIframeAPIReady, resetHistory, shareGame, shareResult, sendFeedback,
   onGuessInput, onGuessKey, guessSong, noSe,
-  // desafío del día, duelos, décadas, pistas, tiempo, pulsadores, reportes y listas
+  // desafío del día, duelos, décadas, pistas, pulsadores, reportes y listas
   jugarDesafio, jugarDuelo, compartirDuelo, retar, toggleDecada, todasLasDecadas,
-  setAdivina, setTiempo, setPulsadores, pedirPista, abrirReporte, reportar, compartirLista,
+  setAdivina, setPulsadores, pedirPista, abrirReporte, reportar, compartirLista,
 });
 
 // Clics en Cafecito. Analytics ya cuenta los clics a otros sitios, pero no

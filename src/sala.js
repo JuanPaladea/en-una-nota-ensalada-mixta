@@ -8,7 +8,8 @@
 // No hay conexión en tiempo real: los celulares no preguntan nada, solo avisan
 // cuando tocan, y la respuesta les dice si llegaron primeros. El único que
 // pregunta es el que maneja la partida, y solo mientras hay una canción
-// sonando o esperando que alguien arriesgue.
+// sonando o esperando que alguien arriesgue: cada pregunta espera en el
+// servidor hasta que alguien pulse (ver POST /sala/estado en la API).
 import { api, apiSuave } from "./api.js";
 import { esc } from "./utils.js";
 import { track } from "./analytics.js";
@@ -50,18 +51,21 @@ export function abrirPulsadores(equipos, alPulsar){
   const s = sala;
   const turno = (s.turno = (s.turno || 0) + 1);
   const empezo = Date.now();
+  // Cada pregunta queda esperando en el servidor hasta que alguien pulse (o
+  // unos segundos), así que apenas vuelve sin novedad se hace la siguiente. A
+  // los 5 minutos sin que nadie arriesgue se deja de preguntar.
   const preguntar = async ()=>{
     if(sala !== s || s.turno !== turno || !abierta) return;
-    const e = await apiSuave("/sala/estado", { codigo: s.codigo, clave: s.clave });
+    const e = await apiSuave("/sala/estado", { codigo: s.codigo, clave: s.clave, esperar: true });
     if(sala !== s || s.turno !== turno || !abierta) return;
     // Pulsó alguien: se deja de preguntar. La base sigue abierta hasta que
     // main.js cierre la ronda, así a los que llegan después les dice quién ganó.
     if(e && Number.isInteger(e.primero)){ escucha = null; s.turno++; alPulsar(e.primero); return; }
-    // Seguido al principio, que es cuando alguien la saca; más espaciado si
-    // nadie arriesga, y a los 5 minutos se deja de preguntar.
-    const pasado = Date.now() - empezo;
-    if(pasado > 5 * 60 * 1000) return;
-    escucha = setTimeout(preguntar, pasado < 20000 ? 450 : pasado < 90000 ? 1000 : 2500);
+    if(Date.now() - empezo > 5 * 60 * 1000) return;
+    // Volvió sin novedad: se pregunta de nuevo enseguida. Sin respuesta (se
+    // cortó la red) o con la ronda cerrada en la base (no llegó el aviso de
+    // abrirla), el servidor contesta sin esperar: ahí se espera un poco.
+    escucha = setTimeout(preguntar, e && e.abierta ? 0 : 1500);
   };
   // La primera pregunta sale recién cuando la base ya abrió la ronda
   apiSuave("/sala/ronda", { codigo: s.codigo, clave: s.clave, abierta: true, equipos })

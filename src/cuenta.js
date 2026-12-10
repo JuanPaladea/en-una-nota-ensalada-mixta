@@ -17,7 +17,7 @@ import { pastilla, indicadorTabs } from "./motion.js";
 import { api, apiInsistente } from "./api.js";
 import { GENRES } from "./data.js";
 import { estadisticas } from "./logros.js";
-import { olvidarDesafio } from "./fijas.js";
+import { olvidarDesafio, conCuentaDesafio } from "./fijas.js";
 import { misLigas, ligasEnMemoria, olvidarLigas, crearLiga, unirseALiga, salirDeLiga, ligaPendiente, sumarPendiente, ligasHtml, LINK_LIGA } from "./ligas.js";
 
 export const cuentasActivas = true;
@@ -53,6 +53,9 @@ function haySesionGuardada(){
 function recordarSesion(hay){
   try{ hay ? localStorage.setItem(LS_SESION, "1") : localStorage.removeItem(LS_SESION); }catch(_){}
 }
+// El desafío pide "cómo te fue" solo si hay cuenta. Al arrancar, antes de que
+// conteste /yo, alcanza con que acá haya habido una sesión.
+conCuentaDesafio(()=> Boolean(usuario) || haySesionGuardada());
 // Al volver de Google por redirección, /api manda de vuelta con ?entro=1 (o =0
 // si no se pudo entrar o se canceló)
 function volviendoDeGoogle(){
@@ -505,16 +508,26 @@ function verRankingDeLiga(id){
    el suyo; si algo no cierra, la descarta. Al terminar, con cuenta, la pasa al
    historial y al ranking.
    ============================================================ */
-let enCurso = null;   // { canciones, id, valida, propias, cola }
+let enCurso = null;   // { canciones, id, valida, propias, cola, resolvio }
 
 // Los pasos van en orden: cada uno sale recién cuando volvió el anterior. Un
-// corte de red no tira la partida: se insiste (la base toma el mismo paso
-// repetido como uno solo).
-function paso(p, nombre, args){
+// corte de red no tira la partida: se insiste, avisando que es una repetición
+// (la base toma el mismo paso repetido como uno solo).
+//
+// Para hacer un pedido por canción y no dos, cómo salió una canción no se
+// manda enseguida: queda en p.resolvio y viaja con la que empieza a sonar
+// después, o sola al terminar la partida (ver mandarResolucion).
+function paso(p, datos){
   p.cola = p.cola.then(async ()=>{
     if(!p.valida) return;
-    if(!await apiInsistente("/solo/" + nombre, { partida: p.id, ...args })) p.valida = false;
+    if(!await apiInsistente("/solo/paso", (intento)=> ({ partida: p.id, ...datos, reintento: intento > 0 }))) p.valida = false;
   }).catch(()=>{ p.valida = false; });
+}
+function mandarResolucion(p){
+  if(!p || !p.resolvio) return;
+  const resolver = p.resolvio;
+  p.resolvio = null;
+  if(p.valida) paso(p, { resolver });
 }
 
 // extra: { genero, modo, dia, duelo } — la playlist si se juega con una sola,
@@ -523,7 +536,7 @@ export function soloEmpezar(canciones, extra = {}){
   enCurso = null;
   if(!cuentasActivas) return;
   const datos = { modo: extra.modo || "titulo", genero: extra.genero || null, dia: extra.dia || null, duelo: extra.duelo || null };
-  const p = { canciones, id: null, valida: true, propias: false, ...datos };
+  const p = { canciones, id: null, valida: true, propias: false, resolvio: null, ...datos };
   p.cola = apiInsistente("/solo/empezar", { canciones, ...datos })
     .then(id=>{ p.id = id; if(!id) p.valida = false; })
     .catch(()=>{ p.valida = false; });
@@ -535,14 +548,16 @@ export function soloSono(video, propia){
   const p = enCurso;
   if(!p || !p.valida) return;
   if(propia){ p.propias = true; p.valida = false; return; }
-  paso(p, "sonar", { video });
+  const resolver = p.resolvio;
+  p.resolvio = null;
+  paso(p, resolver ? { resolver, video } : { video });
 }
 // titulo: lo que eligió (el título o, en el modo artista, el artista),
 // normalizado como en el catálogo; null si no salió. pistas: cuántos de los
-// segundos fueron pistas y no audio.
+// segundos fueron pistas y no audio. Se manda con la canción siguiente.
 export function soloResolvio(segundos, titulo, pistas = 0){
   const p = enCurso;
-  if(p && p.valida) paso(p, "resolver", { segundos, titulo, pistas });
+  if(p && p.valida) p.resolvio = { segundos, titulo, pistas };
 }
 
 // La partida que se acaba de terminar, cuando la base ya la dio por buena:
@@ -594,6 +609,7 @@ export async function rankingFinal(resueltas){
   enCurso = null;
   partidaFinal = null;
   el.hidden = true;
+  if(resueltas) mandarResolucion(p);   // la última canción todavía no viajó
   partidaOk = cuentasActivas && p && resueltas
     ? p.cola.then(()=> p.valida ? p.id : null, ()=> null)
     : Promise.resolve(null);

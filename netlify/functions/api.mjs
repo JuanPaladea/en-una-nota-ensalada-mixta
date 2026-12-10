@@ -33,10 +33,15 @@ const MOTIVOS = ["no_suena", "otra_cancion", "version", "empieza_mal", "otro"]; 
 // por hora entre todos: frena a un script, no a la gente.
 const TOPE_HORA = { reportes: 300, listas: 200, salas: 500 };
 const MAX_LISTA = 150;                     // canciones de una lista compartida
+// Lo que mira el que maneja una sala: la función espera hasta 6 segundos a que
+// alguien pulse, mirando la base cada 300 ms, en vez de que el navegador
+// pregunte dos veces por segundo. Netlify corta una función a los 10 segundos.
+const SALA_ESPERA_MS = 6000;
+const SALA_PAUSA_MS = 300;
 
 // rateLimit: hasta 120 pedidos por minuto por IP; pasado eso Netlify responde
 // 429 sin llegar a ejecutar la función (ni a la base). Una partida de 10
-// canciones son unos 25 pedidos. Si la regla quedara mal escrita el deploy no
+// canciones son unos 13 pedidos. Si la regla quedara mal escrita el deploy no
 // falla: se ve en el log del deploy.
 export const config = {
   path: "/api/*",
@@ -54,6 +59,22 @@ const json = (datos, status = 200, extra = [])=>{
   extra.forEach(c=> h.append("Set-Cookie", c));
   return new Response(JSON.stringify(datos), { status, headers: h });
 };
+// Una respuesta que es la misma para todos los que no tienen sesión: la CDN de
+// Netlify la guarda `seg` segundos y la da sin ejecutar la función (ni ir a la
+// base). El navegador no la guarda. Netlify-Vary separa por la cookie de
+// sesión: el que tiene cuenta no recibe la copia de un visitante. Cada deploy
+// la borra.
+const publico = (datos, seg)=> new Response(JSON.stringify(datos), { headers: {
+  "Content-Type": "application/json",
+  "Cache-Control": "public, max-age=0, must-revalidate",
+  "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${seg}`,
+  "Netlify-Vary": "cookie=" + COOKIE_SESION,
+}});
+const espera = (ms)=> new Promise(ok=> setTimeout(ok, ms));
+// Segundos que faltan para la medianoche de la Argentina (UTC−3, sin horario
+// de verano), cuando cambia el desafío del día.
+const hastaMedianoche = ()=> 86400 - Math.floor(Date.now() / 1000 - 3 * 3600) % 86400;
+
 const redirigir = (destino, cookies = [])=>{
   const h = new Headers({ Location: destino, "Cache-Control": "no-store" });
   cookies.forEach(c=> h.append("Set-Cookie", c));
@@ -113,6 +134,17 @@ function enteros(v, min, max, tope){
   if(!Array.isArray(v) || v.length > tope) return null;
   if(!v.every(n=> Number.isInteger(n) && n >= min && n <= max)) return null;
   return "{" + v.join(",") + "}";
+}
+// Cómo salió una canción, o null si no tiene forma. segundos: con cuántos salió
+// (0 si no salió) · titulo: lo que eligió (en el modo artista, el artista) ·
+// pistas: cuántos de los segundos fueron pistas y no audio.
+function resolucion(v){
+  if(!v || typeof v !== "object") return null;
+  const { segundos, titulo, pistas = 0 } = v;
+  if(!Number.isInteger(segundos) || segundos < 0 || segundos > 6
+     || !Number.isInteger(pistas) || pistas < 0 || pistas > 2
+     || (typeof titulo !== "string" && titulo !== null)) return null;
+  return { segundos, titulo: titulo === null ? null : titulo.slice(0, 200), pistas };
 }
 // Una ruta de este mismo sitio: nada de "//otro.com" ni "https://…"
 const rutaLocal = (v)=> typeof v === "string" && /^\/(?!\/)[^\s\\]*$/.test(v) ? v : "/";
@@ -227,10 +259,13 @@ const RUTAS = {
     const s = await leerSesion(req);
     if(!s) return json({ error: "sin sesión" }, 401);
     // Los resultados de duelos llevan el nombre escrito: se van también. Y las
-    // ligas que quedan sin nadie.
-    await sql()`delete from public.duelo_resultados where usuario = ${s.id}`;
-    await sql()`delete from public.usuarios where id = ${s.id}`;
-    await sql()`delete from public.ligas l where not exists (select 1 from public.liga_miembros m where m.liga = l.id)`;
+    // ligas que quedan sin nadie. Todo junto, en un solo viaje a la base.
+    const q = sql();
+    await q.transaction([
+      q`delete from public.duelo_resultados where usuario = ${s.id}::uuid`,
+      q`delete from public.usuarios where id = ${s.id}::uuid`,
+      q`delete from public.ligas l where not exists (select 1 from public.liga_miembros m where m.liga = l.id)`,
+    ]);
     return json({ ok: true }, 200, [borrarSesion(url)]);
   },
 
@@ -256,32 +291,43 @@ const RUTAS = {
     if(!CANCIONES.includes(canciones) || !PERIODOS.includes(periodo)
        || (genero && !GENERO.test(genero)) || (liga && !UUID.test(liga))) return json({ error: "parámetros" }, 400);
     const s = await leerSesion(req);
-    if(liga){
-      if(!s) return json({ error: "sin sesión" }, 401);
-      const soy = await sql()`select 1 from public.liga_miembros where liga = ${liga}::uuid and usuario = ${s.id}::uuid`;
-      if(!soy.length) return json({ error: "liga" }, 403);
-    }
+    if(liga && !s) return json({ error: "sin sesión" }, 401);
     const yo = s ? s.id : null;
-    const filas = await sql()`select * from public.ranking_solo(${canciones}::smallint, ${limite}::int, ${periodo}::text, ${yo}::uuid, ${genero}::text, ${liga}::uuid)`;
-    return json(filas.map(f=> ({ ...f, puesto: Number(f.puesto) })));
+    // Si es su liga se mira a la vez que se arma la tabla, que no sale si no lo es
+    const [soy, filas] = await Promise.all([
+      liga ? sql()`select 1 from public.liga_miembros where liga = ${liga}::uuid and usuario = ${s.id}::uuid` : null,
+      sql()`select * from public.ranking_solo(${canciones}::smallint, ${limite}::int, ${periodo}::text, ${yo}::uuid, ${genero}::text, ${liga}::uuid)`,
+    ]);
+    if(liga && !soy.length) return json({ error: "liga" }, 403);
+    const tabla = filas.map(f=> ({ ...f, puesto: Number(f.puesto) }));
+    // Sin sesión no hay fila propia: la misma tabla le sirve a cualquier visitante
+    return yo ? json(tabla) : publico(tabla, 60);
   },
 
   /* ============================================================
      DESAFÍO DEL DÍA
      ============================================================ */
-  // Las canciones de hoy (10 más 3 suplentes) y desde dónde suena cada una,
-  // cuántas cuentas ya lo jugaron y, con sesión, cómo te fue.
-  "GET /desafio": async ({ req })=>{
-    const d = (await sql()`select dia::text as dia, videos, inicios from public.desafio_del_dia()`)[0];
+  // Las canciones de hoy (10 más 3 suplentes), desde dónde suena cada una y
+  // cuántas cuentas ya lo jugaron. Es lo mismo para todos: la CDN lo guarda un
+  // minuto, y nunca más allá de la medianoche, cuando cambia el desafío.
+  "GET /desafio": async ()=>{
+    const d = (await sql()`
+      select d.dia::text as dia, d.videos, d.inicios,
+             (select count(*)::int from public.partidas_solo p where p.dia = d.dia) as jugaron
+      from public.desafio_del_dia() d`)[0];
     if(!d || !d.dia) return json({ dia: null });
+    const seg = Math.min(60, hastaMedianoche() - 5);
+    return seg > 0 ? publico(d, seg) : json(d);
+  },
+  // Con sesión, cómo te fue en el de hoy ({ puntos, segundos }), o null.
+  "GET /desafio/mio": async ({ req })=>{
     const s = await leerSesion(req);
-    const cuantos = await sql()`select count(*)::int as n from public.partidas_solo where dia = ${d.dia}::date`;
-    let mio = null;
-    if(s){
-      const f = (await sql()`select * from public.ranking_desafio(${d.dia}::date, 1, ${s.id}::uuid)`).find(x=> x.es_mio);
-      if(f) mio = { puntos: f.puntos, segundos: f.segundos };
-    }
-    return json({ ...d, jugaron: cuantos[0].n, mio });
+    if(!s) return json({ error: "sin sesión" }, 401);
+    const f = (await sql()`
+      select r.puntos, r.segundos
+      from public.desafio_del_dia() d, public.ranking_desafio(d.dia, 1, ${s.id}::uuid) r
+      where d.dia is not null and r.es_mio`)[0];
+    return json(f || null);
   },
 
   /* La partida, paso a paso. Cada uno devuelve lo que la función de la base. */
@@ -295,20 +341,44 @@ const RUTAS = {
     const f = await sql()`select public.solo_empezar(${canciones}::smallint, ${genero}::text, ${modo}::text, ${dia}::date, ${duelo}::text) as r`;
     return json(f[0].r);
   },
+  // Un paso de la partida, en un solo pedido: resolver es cómo salió la
+  // canción que sonaba ({ segundos, titulo, pistas }) y video, la que empieza a
+  // sonar. Puede venir uno solo (la primera canción, la última, o una que
+  // reemplaza a otra que YouTube no pasó). Si van los dos, se aplican en ese
+  // orden y juntos. reintento: el navegador lo repite porque no le llegó la
+  // respuesta; si ya se había aplicado, no se aplica dos veces.
+  "POST /solo/paso": async ({ req })=>{
+    const { partida, video = null, resolver = null, reintento = false } = await cuerpo(req);
+    const r = resolver === null ? null : resolucion(resolver);
+    if(!UUID.test(partida) || (video !== null && !VIDEO.test(video)) || (resolver !== null && !r)
+       || (video === null && resolver === null)) return json(false);
+    if(reintento === true && video !== null && r){
+      // Ya sonaba ese video y la anterior estaba resuelta: el primer intento llegó
+      const e = await sql()`
+        select videos[cardinality(videos)] = ${video}::text and cardinality(videos) = coalesce(cardinality(segundos), 0) + 1 as hecho
+        from public.partidas_en_curso where id = ${partida}::uuid and not guardada`;
+      if(e.length && e[0].hecho) return json(true);
+    }
+    const q = sql();
+    const pasos = [];
+    if(r) pasos.push(q`select public.solo_resolver(${partida}::uuid, ${r.segundos}::smallint, ${r.titulo}::text, ${r.pistas}::smallint) as r`);
+    if(video !== null) pasos.push(q`select public.solo_sonar(${partida}::uuid, ${video}::text) as r`);
+    const res = await q.transaction(pasos);
+    return json(res.every(f=> f[0].r === true));
+  },
+  // Los dos pasos por separado: los usan las páginas que quedaron abiertas con
+  // la versión anterior.
   "POST /solo/sonar": async ({ req })=>{
     const { partida, video } = await cuerpo(req);
     if(!UUID.test(partida) || !VIDEO.test(video)) return json(false);
     const f = await sql()`select public.solo_sonar(${partida}::uuid, ${video}::text) as r`;
     return json(f[0].r);
   },
-  // titulo: lo que eligió (en el modo artista, el artista) · pistas: cuántos de
-  // los segundos fueron pistas y no audio
   "POST /solo/resolver": async ({ req })=>{
-    const { partida, segundos, titulo, pistas = 0 } = await cuerpo(req);
-    if(!UUID.test(partida) || !Number.isInteger(segundos) || segundos < 0 || segundos > 6
-       || !Number.isInteger(pistas) || pistas < 0 || pistas > 2
-       || typeof titulo !== "string" && titulo !== null) return json(false);
-    const f = await sql()`select public.solo_resolver(${partida}::uuid, ${segundos}::smallint, ${titulo === null ? null : titulo.slice(0, 200)}::text, ${pistas}::smallint) as r`;
+    const { partida, ...resto } = await cuerpo(req);
+    const r = resolucion(resto);
+    if(!UUID.test(partida) || !r) return json(false);
+    const f = await sql()`select public.solo_resolver(${partida}::uuid, ${r.segundos}::smallint, ${r.titulo}::text, ${r.pistas}::smallint) as r`;
     return json(f[0].r);
   },
   "POST /solo/terminar": async ({ req })=>{
@@ -352,7 +422,10 @@ const RUTAS = {
     const partida = url.searchParams.get("partida");
     if(!CODIGO8.test(id) || (partida && !UUID.test(partida))) return json(null);
     const s = await leerSesion(req);
-    return json(await verDuelo(id, s ? s.id : null, partida || null));
+    const d = await verDuelo(id, s ? s.id : null, partida || null);
+    // Sin sesión ni partida propia, la tabla es la misma para todos los que
+    // abren el link: 30 segundos en la CDN (el que anota recibe la suya al día)
+    return d && !s && !partida ? publico(d, 30) : json(d);
   },
 
   /* ============================================================
@@ -382,10 +455,12 @@ const RUTAS = {
     if(!s) return json({ error: "sin sesión" }, 401);
     const codigo = texto((await cuerpo(req)).codigo, 6);
     if(!CODIGO_LIGA.test(codigo)) return json({ liga: null });
-    const f = await sql()`select public.liga_unirse(${s.id}::uuid, ${codigo}::text) as r`;
+    const f = await sql()`
+      select u.r, l.nombre
+      from (select public.liga_unirse(${s.id}::uuid, ${codigo}::text) as r) u
+      left join public.ligas l on l.id = u.r`;
     if(!f[0].r) return json({ liga: null });
-    const l = await sql()`select nombre from public.ligas where id = ${f[0].r}::uuid`;
-    return json({ liga: f[0].r, nombre: l.length ? l[0].nombre : "" });
+    return json({ liga: f[0].r, nombre: f[0].nombre || "" });
   },
   "POST /ligas/salir": async ({ req })=>{
     const s = await leerSesion(req);
@@ -436,7 +511,8 @@ const RUTAS = {
     const codigo = url.searchParams.get("codigo") || "";
     if(!CODIGO8.test(codigo)) return json(null);
     const f = await sql()`select nombre, canciones from public.listas where codigo = ${codigo}`;
-    return json(f.length ? f[0] : null);
+    // Una lista no cambia: la CDN la guarda una hora para todos los que abren el link
+    return f.length ? publico(f[0], 3600) : json(null);
   },
 
   /* ============================================================
@@ -469,12 +545,19 @@ const RUTAS = {
     return json(f[0].r);
   },
   // Lo que mira el que maneja la partida mientras suena: si ya pulsó alguien.
-  // Va por POST para que la clave no viaje en la dirección.
+  // Va por POST para que la clave no viaje en la dirección. Con esperar, no
+  // contesta hasta que pulse alguien, se cierre la ronda o pasen
+  // SALA_ESPERA_MS: un pedido cada 6 segundos en vez de dos por segundo.
   "POST /sala/estado": async ({ req })=>{
-    const { codigo, clave } = await cuerpo(req);
+    const { codigo, clave, esperar } = await cuerpo(req);
     if(!CODIGO_SALA.test(codigo) || !UUID.test(clave)) return json(null);
-    const f = await sql()`select abierta, primero from public.salas where codigo = ${codigo} and clave = ${clave}::uuid`;
-    return json(f.length ? f[0] : null);
+    const hasta = Date.now() + (esperar === true ? SALA_ESPERA_MS : 0);
+    for(;;){
+      const f = await sql()`select abierta, primero from public.salas where codigo = ${codigo} and clave = ${clave}::uuid`;
+      const e = f.length ? f[0] : null;
+      if(!e || !e.abierta || Number.isInteger(e.primero) || Date.now() + SALA_PAUSA_MS >= hasta) return json(e);
+      await espera(SALA_PAUSA_MS);
+    }
   },
   // Para el celular que se suma: los equipos de la sala (null si no existe).
   "GET /sala": async ({ url })=>{
@@ -505,14 +588,16 @@ async function quienJuega(req, nombre){
 // El duelo con su tabla (mejor puntaje arriba; a igual puntaje, el que jugó
 // antes), o null si no existe. es_mio: la fila de esa cuenta o de esa partida.
 async function verDuelo(id, usuario, partida){
-  const d = await sql()`select id, canciones, modo, videos, inicios from public.duelos where id = ${id}`;
-  if(!d.length) return null;
-  const resultados = await sql()`
+  const [d, resultados] = await Promise.all([
+    sql()`select id, canciones, modo, videos, inicios from public.duelos where id = ${id}`,
+    sql()`
     select nombre, puntos, segundos,
            (usuario is not null and usuario is not distinct from ${usuario}::uuid)
              or partida is not distinct from ${partida}::uuid as es_mio
     from public.duelo_resultados where duelo = ${id}
-    order by puntos desc, jugada asc limit 50`;
+    order by puntos desc, jugada asc limit 50`,
+  ]);
+  if(!d.length) return null;
   return { ...d[0], resultados };
 }
 

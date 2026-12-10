@@ -43,16 +43,26 @@ export function armarFija(tipo, videos, inicios, total, extra = {}){
 let desafio = null, pedidoEn = 0;
 const FRESCO_MS = 60 * 1000;
 
+// Si hay (o parece haber) una sesión abierta: lo dice cuenta.js con conCuentaDesafio.
+let conCuenta = ()=> false;
+export function conCuentaDesafio(fn){ conCuenta = fn; }
+
 // { dia, videos, inicios, jugaron, mio } o null si no hay base. Se vuelve a
-// pedir pasado un minuto (cambia cuánta gente lo jugó) o con forzar.
+// pedir pasado un minuto (cambia cuánta gente lo jugó) o con forzar. Lo común
+// (GET /desafio) sale de la CDN casi siempre; "mio" se pide aparte y solo con
+// cuenta (GET /desafio/mio).
 let enVuelo = null;      // el pedido en curso: el inicio se dibuja varias veces al arrancar y alcanza con uno
 export function traerDesafio(forzar){
   if(desafio && !forzar && Date.now() - pedidoEn < FRESCO_MS) return Promise.resolve(desafio);
   if(enVuelo && !forzar) return enVuelo;
-  const pedido = apiSuave("/desafio").then(d=>{
+  const pedido = Promise.all([
+    apiSuave("/desafio"),
+    conCuenta() ? apiSuave("/desafio/mio") : null,
+  ]).then(([comun, mio])=>{
     if(enVuelo === pedido) enVuelo = null;
-    if(d && d.dia){ desafio = d; pedidoEn = Date.now(); }
-    return d && d.dia ? d : null;
+    const d = comun && comun.dia ? { ...comun, mio: mio || null } : null;
+    if(d){ desafio = d; pedidoEn = Date.now(); }
+    return d;
   });
   enVuelo = pedido;
   return pedido;

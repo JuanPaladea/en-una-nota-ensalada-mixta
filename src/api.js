@@ -20,10 +20,12 @@ export async function api(ruta, cuerpo){
 // Lo mismo, pero si se cortó la red o el servidor falló (5xx) prueba dos veces
 // más. Solo para lo que se puede repetir sin cambiar nada (ver solo_sonar y
 // solo_resolver en db/esquema.sql: el mismo paso dos veces vale por uno).
+// cuerpo puede ser una función que recibe el número de intento (0, 1, 2), para
+// avisarle al servidor que es una repetición.
 const espera = (ms)=> new Promise(ok=> setTimeout(ok, ms));
 export async function apiInsistente(ruta, cuerpo){
   for(let intento = 0; ; intento++){
-    try{ return await api(ruta, cuerpo); }
+    try{ return await api(ruta, typeof cuerpo === "function" ? cuerpo(intento) : cuerpo); }
     catch(e){
       if(intento >= 2 || (e.status && e.status < 500)) throw e;
       await espera(700 * (intento + 1));

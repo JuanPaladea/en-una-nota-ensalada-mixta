@@ -30,7 +30,9 @@ export async function abrirSala(equipos){
   const r = await apiSuave("/sala/crear", { equipos });
   if(!r || !r.codigo) return null;
   sala = r; abierta = false; limpia = true;
-  track("sala", { accion: "abrir", equipos: equipos.length });
+  // Los eventos de la sala llevan el código: en GA, contando celulares distintos
+  // con accion=entrar por código, sale cuántos dispositivos juegan en cada sala.
+  track("sala", { accion: "abrir", equipos: equipos.length, sala: sala.codigo });
   return sala.codigo;
 }
 export function cerrarSala(){
@@ -94,7 +96,7 @@ export async function compartirSala(){
   if(!sala) return;
   const url = LINK_SALA + sala.codigo;
   const text = "🎤 Entrá desde tu celular para tocar ¡YO! en “En una nota”:";
-  track("sala", { accion: "compartir" });
+  track("sala", { accion: "compartir", sala: sala.codigo });
   if(navigator.share){
     try{ await navigator.share({ title: "En una nota · pulsadores", text, url }); return; }
     catch(e){ if(e && e.name === "AbortError") return; }
@@ -152,7 +154,7 @@ export async function entrarASala(codigo){
     const g = JSON.parse(sessionStorage.getItem(SS_EQUIPO));
     if(g && g.codigo === s.codigo && g.equipo < s.equipos.length) mia.equipo = g.equipo;
   }catch(_){}
-  track("sala", { accion: "entrar" });
+  track("sala", { accion: "entrar", sala: s.codigo });
   pintar();
   // Que la pantalla no se apague con el celular apoyado en la mesa
   try{ if(navigator.wakeLock) navigator.wakeLock.request("screen").catch(()=>{}); }catch(_){}
@@ -220,7 +222,7 @@ async function pulsar(){
   } else if(estado === "tarde" || estado === "excluido"){
     temblar(btn);
   }
-  track("sala", { accion: "pulsar", estado });
+  track("sala", { accion: "pulsar", estado, sala: mia.codigo });
   vuelve = setTimeout(()=>{
     const b = document.getElementById("puls-btn"), e = document.getElementById("puls-estado");
     if(b) b.className = "puls-btn";

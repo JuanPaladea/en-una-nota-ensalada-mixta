@@ -1284,6 +1284,7 @@ function startGame(origen){
     decadas: [...decadas].sort().join(",") || "todas",
     adivina: modo==='solo' ? adivina : "",
     pulsadores: modo==='grupo' && Boolean(salaActual()),
+    sala: modo==='grupo' && salaActual() ? salaActual().codigo : "",
   });
   show("s-game");
   newSong();
@@ -1639,7 +1640,7 @@ function escucharPulsadores(){
     mediaPause();
     pitido();
     flash("var(--lime)");
-    track("sala", { accion: "pulso", numero: songNo });
+    track("sala", { accion: "pulso", numero: songNo, sala: (salaActual() || {}).codigo || "" });
     pickTeam(i);
   });
 }

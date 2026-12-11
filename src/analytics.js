@@ -28,11 +28,32 @@ function esInterno(){
   }catch(_){ return false; }
 }
 
+// Los links que se mandan desde el juego llevan ?de=… (share.js): qué se
+// compartió. Se pasa a GA como si fueran utm_, así esas visitas salen con
+// fuente "compartido" y campaña "resultado-grupo", "duelo", etc., en vez de
+// mezclarse con las que escriben la dirección. La dirección se toma acá,
+// antes de que main.js limpie la barra.
+export function paginaConOrigen(href){
+  try{
+    const u = new URL(href);
+    const de = u.searchParams.get("de");
+    if(!de || !/^[a-z-]{1,24}$/.test(de)) return null;
+    u.searchParams.delete("de");
+    u.searchParams.set("utm_source", "compartido");
+    u.searchParams.set("utm_medium", "social");
+    u.searchParams.set("utm_campaign", de);
+    return u.href;
+  }catch(_){ return null; }
+}
+
 if(activo){
   window.dataLayer = window.dataLayer || [];
   window.gtag = function(){ window.dataLayer.push(arguments); };
   window.gtag("js", new Date());
-  window.gtag("config", GA_ID, esInterno() ? { traffic_type: "internal" } : {});
+  const config = esInterno() ? { traffic_type: "internal" } : {};
+  const pagina = paginaConOrigen(location.href);
+  if(pagina) config.page_location = pagina;
+  window.gtag("config", GA_ID, config);
   const s = document.createElement("script");
   s.async = true;
   s.src = "https://www.googletagmanager.com/gtag/js?" + new URLSearchParams({ id: GA_ID });

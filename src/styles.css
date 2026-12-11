@@ -910,6 +910,21 @@
     background:linear-gradient(180deg,var(--card),var(--card2))}
   .resumen li span{position:absolute;left:14px;top:13px;font-size:24px}
   .resumen b{display:block;color:var(--paper);font-size:15.5px}
+  /* Páginas por género y de las fiestas (scripts/paginas.mjs) */
+  .artistas{margin:0;color:var(--muted);font-size:15px;line-height:1.75}
+  .ayuda-mas{margin:12px 0 0;color:var(--muted);font-size:14.5px;line-height:1.6}
+  .ayuda-mas b{color:var(--paper)}
+  .lista-t{margin-top:22px;font-size:20px}
+  .gen-links{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+  .gen-link{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;
+    color:var(--paper);text-decoration:none;font-weight:800;font-size:14px;line-height:1.2;background:linear-gradient(180deg,var(--card),var(--card2))}
+  .gen-link span{font-size:20px}
+  .gen-link small{flex-basis:100%;color:var(--muted);font-weight:700;font-size:12px;padding-left:28px}
+  .gen-link:hover{border-color:#6a49a3}
+  .ayuda-side .gen-links{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+  .combos{display:grid;gap:8px}
+  a.tarjeta{text-decoration:none}
+  a.tarjeta:hover{border-color:#6a49a3}
   .priv,.priv-col{display:grid;gap:16px}
   .priv .bloque{margin:0}
   .cta-fila{margin-top:22px}

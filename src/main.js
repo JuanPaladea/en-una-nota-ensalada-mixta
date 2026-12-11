@@ -5,7 +5,7 @@ import { load, save, songKey, esc, extractVideoId, norm } from "./utils.js";
 import { idbPut, idbGet, idbDel } from "./idb.js";
 import { shareCard, drawCard, drawSoloCard, soloTramo } from "./sharecard.js";
 import { track, trackAlSalir } from "./analytics.js";
-import { SHARE_URL, shareGame } from "./share.js";
+import { SHARE_URL, shareGame, conOrigen } from "./share.js";
 import { nombreGenero, favoritosHtml } from "./favoritos.js";
 import { iniciarCuentas, rankingFinal, soloEmpezar, soloSono, soloResolvio, verRanking, usuarioActual, miPuesto, renderMiCuenta, cuentasActivas, partidaLista, RANKING_CANCIONES } from "./cuenta.js";
 import { armarCatalogo, armarArtistas, buscarTitulos, esLaCancion, esElArtista } from "./titulos.js";
@@ -468,6 +468,21 @@ function elegirModo(m){
   if(selectedGenres.size===0) generosDeUltima().forEach(id=> selectedGenres.add(id));
   show("s-setup");
 }
+// Desde las páginas de cada género y la de las fiestas (scripts/paginas.mjs):
+// ?genero=cumbia,fiesta&modo=solo abre Armar partida con esos géneros ya
+// tildados. Las décadas se sueltan: la página prometió todo el género.
+function abrirConGeneros(lista, m){
+  const validos = new Set(GENRES.map(g=> g.id));
+  const ids = [...new Set(lista.split(",").map(s=> s.trim()))].filter(id=> validos.has(id));
+  if(!ids.length) return false;
+  soltarFija();
+  setModo(m==="solo" ? "solo" : "grupo");
+  selectedGenres = new Set(ids);
+  decadas = new Set();
+  track("armar_partida", { modo_juego: modo, desde: "pagina", generos: ids.join(",") });
+  show("s-setup");
+  return true;
+}
 function renderSetup(){
   renderGenres(); renderDecadas(); renderTeams(); renderMaxSongs(); renderAdivina();
   renderPulsadores(); syncPenalty(); updatePoolWarn();
@@ -519,6 +534,17 @@ function renderPulsadores(){
   const box = document.getElementById("sala-inv");
   const html = s ? invitacionHtml(s.codigo) : "";
   if(box.dataset.cod !== (s ? s.codigo : "")){ box.dataset.cod = s ? s.codigo : ""; box.innerHTML = html; }
+  sugerirPulsadores();
+}
+// Con 3 equipos o más se propone: es cuando más se discute quién gritó
+// primero, y cada celular que entra a la sala se lleva el juego (al terminar,
+// el pulsador lo invita a jugar el desafío del día: ver sala.js).
+function sugerirPulsadores(){
+  const sugerir = !salaActual() && teams.length >= 3;
+  document.getElementById("tog-pulsadores").classList.toggle("sugerido", sugerir);
+  document.getElementById("puls-sub").textContent = sugerir
+    ? `Con ${teams.length} equipos cuesta saber quién gritó primero: que cada uno toque ¡YO! en su celular`
+    : "Cada equipo toca ¡YO! en el suyo y el juego dice quién fue primero";
 }
 async function setPulsadores(si){
   const chk = document.getElementById("opt-pulsadores");
@@ -624,6 +650,7 @@ function renderTeams(){
         oninput="setTeamName(${i}, this.value)" maxlength="20">
       ${teams.length>1?`<button type="button" class="x" onclick="removeTeam(${i})" title="Quitar" aria-label="Quitar el equipo ${i+1}">✕</button>`:""}
     </div>`).join("");
+  sugerirPulsadores();
 }
 // Con amigos o solo. Se recuerda para la próxima vez.
 function setModo(m){
@@ -823,7 +850,7 @@ async function compartirLista(btn){
   entrar(btn, 0, 200);
 }
 async function mandarLista(codigo, cuantas, btn){
-  const url = LINK_LISTA + codigo;
+  const url = conOrigen(LINK_LISTA + codigo, "lista");
   const text = `🎵 Te paso mi lista de ${plural(cuantas, "canción", "canciones")} para jugar a “En una nota”:`;
   if(navigator.share){
     try{ await navigator.share({ title: "Lista · En una nota", text, url }); return; }
@@ -1380,7 +1407,7 @@ function jugarDuelo(){
 }
 // Manda el link del duelo. texto: lo que acompaña al link.
 async function compartirDuelo(id, btn, texto){
-  const url = LINK_DUELO + id;
+  const url = conOrigen(LINK_DUELO + id, "duelo");
   const text = texto || "🎧 Te reto en “En una nota”: las mismas canciones, desde el mismo segundo. ¿Me ganás?";
   track("compartir", { que: "duelo", desde: sinS(pantalla) });
   if(navigator.share){
@@ -2427,8 +2454,8 @@ async function finExtras(){
   box.innerHTML = `<button type="button" class="tarjeta reto" onclick="retar(this)">
       <span class="desafio-ic" aria-hidden="true">⚔️</span>
       <span class="grow"><span class="eyebrow">Duelo</span>
-        <span class="tarjeta-t">Retá a alguien con estas canciones</span>
-        <span class="tarjeta-d">Le llega un link y juega lo mismo que vos</span></span>
+        <span class="tarjeta-t">¿Quién te gana con estas ${soloResultados.length} canciones?</span>
+        <span class="tarjeta-d">Retá a alguien: le llega un link y juega lo mismo, desde el mismo segundo</span></span>
       <span class="pill amber">Armar ›</span>
     </button>`;
   entrar(box, 8, 240);
@@ -2630,8 +2657,12 @@ ${tira}
         ? `🏆 Ganó ${campeon.name} con ${campeon.score} punto${campeon.score!==1?"s":""} en “En una nota”. ¿Se animan?`
         : "🎤 Así quedó nuestra partida de “En una nota”. ¿Se animan?";
     }
-    // En un duelo el link es el del duelo: el que lo recibe juega lo mismo
-    const link = modo==='solo' && fija && fija.tipo==="duelo" ? LINK_DUELO + fija.id : SHARE_URL;
+    // En un duelo el link es el del duelo: el que lo recibe juega lo mismo. Si
+    // con esta partida ya se armó uno (retar), también: el que ve "¿Me superás?"
+    // juega las mismas canciones en vez de una partida cualquiera.
+    const id = modo==='solo' ? (fija && fija.tipo==="duelo" ? fija.id : retoId) : null;
+    const link = id ? conOrigen(LINK_DUELO + id, "duelo")
+      : conOrigen(SHARE_URL, "resultado-" + (modo!=='solo' ? "grupo" : fija ? "desafio" : "solo"));
     const r = await shareCard(dibujarTarjeta(), texto, link);
     track("compartir", { que: "resultado", resultado: r, canciones: lastGameSongs, desde: desde || "boton", modo_juego: modo });
     if(r === "descargado") alert("Guardamos la imagen del resultado y copiamos el link 🎶 Mandala al grupo.");
@@ -2757,14 +2788,18 @@ function boot(){
   const sala = salaDelLink();
   const q = new URLSearchParams(location.search);
   const duelo = q.get("duelo"), lista = q.get("lista");
-  if(q.has("duelo") || q.has("lista")){
-    q.delete("duelo"); q.delete("lista");
+  const genero = q.get("genero"), modoLink = q.get("modo");
+  // ?de= dice qué link se compartió: analytics.js ya lo leyó, no tiene que
+  // quedar en la barra (si no, viaja en el próximo link que se copie de ahí)
+  if(["duelo", "lista", "de", "genero", "modo"].some(k=> q.has(k))){
+    ["duelo", "lista", "de", "genero", "modo"].forEach(k=> q.delete(k));
     const resto = q.toString();
     history.replaceState(history.state, "", location.pathname + (resto ? "?" + resto : "") + location.hash);
   }
   if(sala !== null){ show("s-pulsador"); entrarASala(sala); }
   else if(duelo && /^[a-z0-9]{8}$/.test(duelo)) abrirDuelo(duelo);
   else if(lista && /^[a-z0-9]{8}$/.test(lista)) importarLista(lista);
+  else if(genero) abrirConGeneros(genero, modoLink);
   // La entrada escalonada del inicio ya terminó: que no se repita al volver
   setTimeout(()=> document.body.classList.remove("estreno"), 1500);
   // Al entrar o salir de la cuenta cambian el saludo, el récord con su puesto

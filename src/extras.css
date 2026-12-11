@@ -70,6 +70,8 @@
 .duelo-final{display:grid;gap:9px}
 .duelo-final .btn{width:100%}
 .tarjeta.reto{border:0;padding:0;background:none}
+/* Mientras invita a retar, la caja se destaca como el desafío del inicio */
+.duelo-final:has(.reto){border-color:rgba(255,203,46,.55);background:linear-gradient(180deg,#3a2466,var(--card2))}
 .duelo-veredicto{font-family:var(--f-display);font-weight:800;font-size:21px;line-height:1.15;animation:salta .45s var(--ease-back)}
 .duelo-veredicto.gano{color:var(--lime)}
 
@@ -157,6 +159,11 @@
 .puls-onda{position:absolute;inset:0;border-radius:50%;border:6px solid var(--lime);opacity:0;pointer-events:none}
 .puls-t{position:relative}
 .puls-estado{margin:0;min-height:1.4em;font-weight:800;font-size:17px;color:var(--muted)}
+/* Al pie del pulsador: para cuando termine la partida (sala.js) */
+.puls-despues{margin-top:6px;font-size:14px}
+/* El interruptor de pulsadores, propuesto con 3 equipos o más (main.js) */
+.tog.sugerido{border:1.5px solid rgba(255,203,46,.55);border-radius:14px;padding:10px 12px;background:rgba(255,203,46,.06)}
+.tog.sugerido small{color:var(--paper)}
 .puls-btn.primero + .puls-estado{color:var(--lime)}
 
 /* Con el mouse, las tarjetas nuevas se levantan apenas (el dedo no tiene hover) */

@@ -12,6 +12,7 @@
 import { esc } from "./utils.js";
 import { soloTramo } from "./sharecard.js";
 import { track, propiedadesUsuario, usuarioAnalytics } from "./analytics.js";
+import { conOrigen } from "./share.js";
 import { contarVideos, favoritosHtml, nombreGenero } from "./favoritos.js";
 import { pastilla, indicadorTabs } from "./motion.js";
 import { api, apiInsistente } from "./api.js";
@@ -482,7 +483,7 @@ async function ligaSalir(id){
   }
 }
 async function ligaCompartir(codigo, btn){
-  const url = LINK_LIGA + codigo;
+  const url = conOrigen(LINK_LIGA + codigo, "liga");
   const text = "🏆 Sumate a mi liga de “En una nota” y competimos entre nosotros:";
   track("liga", { accion: "invitar" });
   if(navigator.share){

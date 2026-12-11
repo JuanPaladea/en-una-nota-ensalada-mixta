@@ -190,8 +190,8 @@
             <button type="button" class="btn ghost mini" onclick="addTeam()">＋ Agregar equipo</button>
 
             <!-- Pulsadores: cada equipo toca ¡YO! en su celular (src/sala.js) -->
-            <label class="tog">
-              <span>Pulsadores en los celulares<small>Cada equipo toca ¡YO! en el suyo y el juego dice quién fue primero</small></span>
+            <label class="tog" id="tog-pulsadores">
+              <span>Pulsadores en los celulares<small id="puls-sub">Cada equipo toca ¡YO! en el suyo y el juego dice quién fue primero</small></span>
               <input type="checkbox" class="switch" id="opt-pulsadores" onchange="setPulsadores(this.checked)">
             </label>
             <div id="sala-inv"></div>
@@ -362,6 +362,8 @@
             <div class="lbl">Ayuda</div>
             <div class="list">
               <a class="list-row" href="como-se-juega/"><span>Cómo se juega<small>Reglas y preguntas frecuentes</small></span><span class="ch" aria-hidden="true">›</span></a>
+              <a class="list-row" href="adivinar-canciones/"><span>Los géneros<small>Qué canciones y artistas trae cada uno</small></span><span class="ch" aria-hidden="true">›</span></a>
+              <a class="list-row" href="juego-para-fiestas/"><span>Para las fiestas<small>Qué géneros mezclar según quién juega</small></span><span class="ch" aria-hidden="true">›</span></a>
               <!-- ===================== COMENTARIOS =====================
                    Netlify Forms: el markup viaja en el HTML del deploy y Netlify se
                    encarga de recibirlo. Se manda por fetch para no salir de la página.
@@ -463,12 +465,13 @@
           <div id="final-board" class="board"></div>
         </div>
         <div class="res-acc">
+          <!-- Un jugador: retar a alguien con estas canciones o, si era un duelo, cómo quedó (finExtras en main.js).
+               Va primero: es lo que trae gente nueva, y abajo del ranking y los logros casi no se veía. -->
+          <div id="duelo-final" class="ranking-final duelo-final" hidden></div>
           <!-- Un jugador con cuentas activas: dónde quedó en el ranking, o entrar para guardarla -->
           <div id="ranking-final" class="ranking-final" hidden></div>
           <!-- Los logros que destrabó esta partida (src/logros.js) -->
           <div id="logro-final" class="logro-final" hidden></div>
-          <!-- Un jugador: retar a alguien con estas canciones o, si era un duelo, cómo quedó (finExtras en main.js) -->
-          <div id="duelo-final" class="ranking-final duelo-final" hidden></div>
           <button type="button" class="btn cyan big" id="share-btn" onclick="shareResult(this, 'boton')">📲 Compartir el resultado</button>
           <p class="hint" id="share-hint" style="margin:0;text-align:center">Manda una imagen con el marcador al grupo</p>
           <div class="g2">

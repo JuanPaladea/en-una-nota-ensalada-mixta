@@ -150,6 +150,7 @@ export async function entrarASala(codigo){
   if(!s){
     box.innerHTML = `<div class="puls-msg"><b>No encontramos esa sala</b>
       <p>Fijate el código en la pantalla del que maneja la partida. Las salas duran unas horas.</p>
+      <button type="button" class="btn mag big" onclick="salaDespues()">🗓️ Jugar el desafío del día</button>
       <button type="button" class="btn ghost big" onclick="irA('jugar')">Ir al juego</button></div>`;
     return false;
   }
@@ -189,7 +190,21 @@ function pintar(){
       <span class="puls-onda" aria-hidden="true"></span>
       <span class="puls-t">¡YO!</span>
     </button>
-    <p class="puls-estado" id="puls-estado" role="status">Tocá cuando sepas cuál es</p>`;
+    <p class="puls-estado" id="puls-estado" role="status">Tocá cuando sepas cuál es</p>
+    <button type="button" class="linkish puls-despues" onclick="salaDespues()">¿Ya terminaron? Jugá vos el desafío del día ›</button>`;
+}
+
+// Después de la partida, que este celular juegue por su cuenta: es la gente
+// que vino a una juntada y no tenía el juego. Los celulares no se enteran de
+// cuándo termina (no preguntan nada), así que si todavía está en una sala se
+// confirma antes de dejar el pulsador.
+function despues(){
+  if(mia && !confirm("¿Ya terminó la partida? Si sigue, tu equipo se queda sin pulsador en este celular.")) return;
+  track("sala", { accion: "jugar_despues", sala: mia ? mia.codigo : "" });
+  mia = null;
+  clearTimeout(vuelve);
+  window.irA("jugar");
+  window.jugarDesafio();
 }
 
 const MENSAJES = {
@@ -234,4 +249,4 @@ async function pulsar(){
   }, estado === "primero" ? 6000 : 2500);
 }
 
-Object.assign(window, { salaElegir: elegirEquipo, salaCambiar: cambiarEquipo, salaPulsar: pulsar, compartirSala });
+Object.assign(window, { salaElegir: elegirEquipo, salaCambiar: cambiarEquipo, salaPulsar: pulsar, compartirSala, salaDespues: despues });

@@ -945,19 +945,24 @@ let sonoEsta=false;           // la canción actual llegó a sonar de verdad (no
 let sinAudio=false;           // se pidió el audio y no llegó: la ayuda está a la vista
 let demorado=false;           // la tapa dice "Cargando…": al sonar vuelve a decir "Sonando…"
 let avisoSinApi=false;        // ya se midió, en esta canción, que el reproductor de YouTube no cargó
+let reintentos=0;             // cuántas veces se apretó "Probar de nuevo" en esta canción
+let esperaReintento=false;    // se reintentó y todavía no se sabe si sonó (para medir si sirve)
 const enEscucha = ()=> pantalla==="s-game" && (phase==='listening' || phase==='continuous');
 const textoSonando = ()=> continuousMode ? "🎵 Sonando… ¡hasta que corten!" : "🎵 Sonando…";
 // Lo que acompaña a cada evento sin_audio. reproductor: el estado del
 // reproductor de YouTube (-1 sin empezar, 3 cargando, 5 en cola…): separa el
-// video que nunca arrancó de la conexión lenta.
-function datosSinAudio(accion){
+// video que nunca arrancó de la conexión lenta. intento: cuántas veces se
+// apretó "Probar de nuevo" en esta canción. ms: cuánto tardó en sonar, cuando sonó.
+function datosSinAudio(accion, ms){
   let reproductor = "";
   try{ if(mediaKind==='yt' && yt && yt.getPlayerState) reproductor = yt.getPlayerState(); }catch(_){}
-  return {
+  const datos = {
     accion, momento: phase, numero: songNo, modo_juego: modo,
     tipo: currentSong && currentSong.local ? "propia" : "youtube",
-    sono: sonoEsta ? "si" : "no", reproductor,
+    sono: sonoEsta ? "si" : "no", reproductor, intento: reintentos,
   };
+  if(ms != null) datos.ms = ms;
+  return datos;
 }
 const espera = vigia({
   alDemorar(){
@@ -975,25 +980,29 @@ const espera = vigia({
 });
 // El audio arrancó de verdad (lo avisan YouTube o el <audio>)
 function audioSono(){
-  espera.sono();
+  const tardo = espera.sono();
   sonoEsta = true;
-  if(!enEscucha()){ sinAudio = false; demorado = false; return; }
+  if(!enEscucha()){ sinAudio = false; demorado = false; esperaReintento = false; return; }
   // Llegó solo mientras la ayuda estaba a la vista: era la conexión
-  if(sinAudio) track("sin_audio", datosSinAudio("sono"));
+  if(sinAudio) track("sin_audio", datosSinAudio("sono", tardo));
+  // Sonó después de "Probar de nuevo": el reintento sirvió (si no, vuelve el aviso)
+  else if(esperaReintento) track("sin_audio", datosSinAudio("sono_reintento", tardo));
+  esperaReintento = false;
   const repintar = sinAudio;
   if(sinAudio || demorado) setCover(textoSonando());
   sinAudio = false; demorado = false;
   if(repintar) renderPhase();
 }
-function soltarEspera(){ espera.parar(); sinAudio = false; demorado = false; }
+function soltarEspera(){ espera.parar(); sinAudio = false; demorado = false; esperaReintento = false; }
 // "Probar de nuevo": se vuelve a pedir el audio. Si la canción todavía no
 // sonó nunca, se carga el video otra vez desde cero (lo que estaba a medio
 // cargar pudo quedar trabado); si ya había sonado, se retoma donde iba.
 function reintentarAudio(){
   const s = currentSong;
   if(!sinAudio || !s || !enEscucha()) return;
+  reintentos++;
   track("sin_audio", datosSinAudio("reintentar"));
-  sinAudio = false; demorado = false;
+  sinAudio = false; demorado = false; esperaReintento = true;
   setCover(textoSonando());
   renderPhase();
   if(sonoEsta){
@@ -1542,7 +1551,7 @@ function newSong(){
   seekedThisRound=false; revealed=false; answeringTeam=-1; skipping=false; skipTries=0;
   segundos=0; oidos=0; pistas=[]; fallidos=[]; inicioClip=null; soloRes=null; sugerencias=[]; sinCortar=false;
   mediaStarted=false; continuousMode=false; pauseAfterSnippet=false; clearSnippetTimer();
-  soltarEspera(); sonoEsta=false; avisoSinApi=false;
+  soltarEspera(); sonoEsta=false; avisoSinApi=false; reintentos=0;
   phase='ready';
   prepareMedia(s);   // se carga mientras leen la pantalla, no cuando aprietan play
   const tot = totalSongs();

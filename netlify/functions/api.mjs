@@ -61,14 +61,16 @@ const json = (datos, status = 200, extra = [])=>{
 };
 // Una respuesta que es la misma para todos los que no tienen sesión: la CDN de
 // Netlify la guarda `seg` segundos y la da sin ejecutar la función (ni ir a la
-// base). El navegador no la guarda. Netlify-Vary separa por la cookie de
+// base). El navegador no la guarda. Netlify-Vary separa por los parámetros
+// (la CDN de Netlify los ignora si no se le dice: el ranking semanal salía
+// igual al histórico y un duelo o una lista, igual a otro) y por la cookie de
 // sesión: el que tiene cuenta no recibe la copia de un visitante. Cada deploy
 // la borra.
 const publico = (datos, seg)=> new Response(JSON.stringify(datos), { headers: {
   "Content-Type": "application/json",
   "Cache-Control": "public, max-age=0, must-revalidate",
   "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${seg}`,
-  "Netlify-Vary": "cookie=" + COOKIE_SESION,
+  "Netlify-Vary": "query,cookie=" + COOKIE_SESION,
 }});
 const espera = (ms)=> new Promise(ok=> setTimeout(ok, ms));
 // Segundos que faltan para la medianoche de la Argentina (UTC−3, sin horario

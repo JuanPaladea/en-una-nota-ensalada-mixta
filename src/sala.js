@@ -5,8 +5,9 @@
 // gigante. Gana el primero que llega a la base (public.sala_pulsar), no el
 // que el dueño de casa cree haber escuchado antes.
 //
-// No hay conexión en tiempo real: los celulares no preguntan nada, solo avisan
-// cuando tocan, y la respuesta les dice si llegaron primeros. El único que
+// No hay conexión en tiempo real: los celulares solo avisan cuando tocan, y la
+// respuesta les dice si llegaron primeros (los equipos los piden al entrar y
+// cuando se vuelve a mirar la pantalla). El único que
 // pregunta es el que maneja la partida, y solo mientras hay una canción
 // sonando o esperando que alguien arriesgue: cada pregunta espera en el
 // servidor hasta que alguien pulse (ver POST /sala/estado en la API).
@@ -14,74 +15,180 @@ import { api, apiSuave } from "./api.js";
 import { esc } from "./utils.js";
 import { track } from "./analytics.js";
 import { cafeMini, mirarCafecitos } from "./cafecito.js";
-import { animar, calmo, temblar } from "./motion.js";
+import { animar, calmo, entrar, temblar } from "./motion.js";
 
 export const LINK_SALA = "https://enunanota.com.ar/?sala=";
 
 /* ============================================================
    EL QUE MANEJA LA PARTIDA
    ============================================================ */
-let sala = null;        // { codigo, clave }
+const SS_SALA = "eun_sala_v1";      // la sala, para que sobreviva a recargar la página
+const SALA_VENCE_MS = 12 * 60 * 60 * 1000;   // lo que duran en la base (sala_crear)
+const PAUSA_MS = 5 * 60 * 1000;     // sin que nadie toque, se deja de preguntar
+const MAX_LUGARES = 12;
+
+// { codigo, clave, lugares, total, cuando }. Cada equipo tiene un lugar fijo en
+// la sala, que es lo que elige el celular: lugares[i] es el del equipo i de la
+// partida. Si se quita un equipo su lugar queda vacío, así los que siguen no se
+// corren y cada celular sigue siendo del equipo que eligió.
+let sala = null;
 let escucha = null;     // el timeout de la próxima pregunta
+let sincro = null;      // el timeout para mandar los nombres mientras se escriben
 let abierta = false;    // la base tiene los pulsadores abiertos (hasta que se le avisa que cierre)
+let limpia = true;      // la base no recuerda a nadie de una canción anterior
 
 export const salaActual = ()=> sala;
+
+function guardar(){
+  const { codigo, clave, lugares, total, cuando } = sala;
+  try{ sessionStorage.setItem(SS_SALA, JSON.stringify({ codigo, clave, lugares, total, cuando })); }catch(_){}
+}
+function olvidar(){
+  dejarDeEscuchar();
+  clearTimeout(sincro);
+  sala = null; abierta = false; limpia = true;
+  try{ sessionStorage.removeItem(SS_SALA); }catch(_){}
+}
+
+// Los avisos a la base van de a uno y en orden: un "cerrar" que se demora no
+// puede llegar después del "abrir" que le sigue. Devuelve lo que contestó la
+// base (false: la sala ya no existe) o null si no llegó.
+let cola = Promise.resolve();
+function avisar(datos){
+  const { codigo, clave } = sala;
+  return (cola = cola.then(()=> apiSuave("/sala/ronda", { codigo, clave, ...datos })));
+}
 
 // Abre la sala con esos equipos. Devuelve el código, o null si no se pudo.
 export async function abrirSala(equipos){
   const r = await apiSuave("/sala/crear", { equipos });
   if(!r || !r.codigo) return null;
-  sala = r; abierta = false; limpia = true;
+  sala = { codigo: r.codigo, clave: r.clave, lugares: equipos.map((_, i)=> i), total: equipos.length, cuando: Date.now() };
+  abierta = false; limpia = true;
+  guardar();
   // Los eventos de la sala llevan el código: en GA, contando celulares distintos
   // con accion=entrar por código, sale cuántos dispositivos juegan en cada sala.
   track("sala", { accion: "abrir", equipos: equipos.length, sala: sala.codigo });
   return sala.codigo;
 }
 export function cerrarSala(){
-  dejarDeEscuchar();
-  if(sala && abierta) apiSuave("/sala/ronda", { codigo: sala.codigo, clave: sala.clave, abierta: false });
-  sala = null; abierta = false;
+  if(sala && abierta) avisar({ abierta: false });
+  olvidar();
+}
+// Se recargó la página: la sala sigue siendo esta, con los celulares adentro.
+// La ronda que había quedado abierta se cierra, porque esa canción ya no suena.
+// alPerder: la sala ya no existe en la base.
+export function recuperarSala(alPerder){
+  let g = null;
+  try{ g = JSON.parse(sessionStorage.getItem(SS_SALA)); }catch(_){}
+  if(!g || !g.codigo || !g.clave || !Array.isArray(g.lugares) || !Number.isInteger(g.total)
+    || Date.now() - (g.cuando || 0) > SALA_VENCE_MS) return false;
+  const s = sala = g;
+  abierta = false; limpia = true;
+  avisar({ abierta: false, limpiar: true }).then(r=>{
+    if(r === false && sala === s){ olvidar(); if(alPerder) alPerder(); }
+  });
+  return true;
+}
+
+/* ---- Los equipos y sus lugares ---- */
+// Un lugar para cada equipo: los nuevos van al final. Con los 12 usados se
+// aprovecha uno vacío; si no hay, -1 (ese equipo se elige en la pantalla).
+function acomodar(cuantos){
+  const l = sala.lugares;
+  while(l.length < cuantos){
+    if(sala.total < MAX_LUGARES) l.push(sala.total++);
+    else l.push(Array.from({ length: MAX_LUGARES }, (_, n)=> n).find(n=> !l.includes(n)) ?? -1);
+  }
+  l.length = cuantos;
+  guardar();
+}
+// Los equipos como los espera la base: por lugar, con null en los vacíos, que
+// además van como excluidos para que nadie gane con un equipo que ya no está.
+function plantel(equipos){
+  acomodar(equipos.length);
+  const lista = Array(sala.total).fill(null);
+  sala.lugares.forEach((l, i)=>{ if(l >= 0) lista[l] = equipos[i]; });
+  return { equipos: lista, excluidos: lista.flatMap((n, l)=> n === null ? [l] : []) };
+}
+// Cambiaron los equipos mientras se arma la partida: la base tiene que saberlo
+// antes de la primera canción, para que el que entra elija de la lista de ahora.
+// Espera un momento para no mandar cada letra.
+export function cambiaronEquipos(equipos){
+  if(!sala) return;
+  clearTimeout(sincro);
+  sincro = setTimeout(()=>{
+    if(sala && !abierta) avisar({ abierta: false, limpiar: true, ...plantel(equipos) });
+  }, 500);
+}
+export function quitarDeSala(i){
+  if(!sala) return;
+  sala.lugares.splice(i, 1);
+  guardar();
+}
+// Para retomar una partida: qué lugar tenía cada equipo, que después de recargar
+// puede no ser el de los equipos que quedaron en Armar partida.
+export function lugaresDeSala(cuantos){
+  if(!sala) return null;
+  acomodar(cuantos);
+  return { codigo: sala.codigo, lugares: [...sala.lugares] };
+}
+export function ponerLugares(g){
+  if(!sala || !g || g.codigo !== sala.codigo || !Array.isArray(g.lugares)) return;
+  sala.lugares = g.lugares.filter(n=> Number.isInteger(n) && n < sala.total);
+  guardar();
 }
 
 // Empieza a sonar una canción: se puede pulsar. alPulsar(equipo) se llama una
-// sola vez, con el índice del equipo que llegó primero.
-export function abrirPulsadores(equipos, alPulsar){
+// sola vez, con el índice del equipo que llegó primero. alCortar(): se dejó de
+// escuchar sin que nadie toque (pasaron 5 minutos, o la sala ya no existe).
+export function abrirPulsadores(equipos, alPulsar, alCortar){
   if(!sala) return;
   dejarDeEscuchar();
+  clearTimeout(sincro);       // los nombres van con este aviso
   abierta = true; limpia = false;
   const s = sala;
   const turno = (s.turno = (s.turno || 0) + 1);
   const empezo = Date.now();
+  const sigue = ()=> sala === s && s.turno === turno && abierta;
+  const abrir = async ()=>{
+    const r = await avisar({ abierta: true, ...plantel(equipos) });
+    if(!sigue()) return;
+    if(r === false){ olvidar(); alCortar(); return; }
+    escucha = setTimeout(preguntar, 300);
+  };
   // Cada pregunta queda esperando en el servidor hasta que alguien pulse (o
-  // unos segundos), así que apenas vuelve sin novedad se hace la siguiente. A
-  // los 5 minutos sin que nadie arriesgue se deja de preguntar.
+  // unos segundos), así que apenas vuelve sin novedad se hace la siguiente.
   const preguntar = async ()=>{
-    if(sala !== s || s.turno !== turno || !abierta) return;
+    if(!sigue()) return;
     const e = await apiSuave("/sala/estado", { codigo: s.codigo, clave: s.clave, esperar: true });
-    if(sala !== s || s.turno !== turno || !abierta) return;
+    if(!sigue()) return;
     // Pulsó alguien: se deja de preguntar. La base sigue abierta hasta que
     // main.js cierre la ronda, así a los que llegan después les dice quién ganó.
-    if(e && Number.isInteger(e.primero)){ escucha = null; s.turno++; alPulsar(e.primero); return; }
-    if(Date.now() - empezo > 5 * 60 * 1000) return;
-    // Volvió sin novedad: se pregunta de nuevo enseguida. Sin respuesta (se
-    // cortó la red) o con la ronda cerrada en la base (no llegó el aviso de
-    // abrirla), el servidor contesta sin esperar: ahí se espera un poco.
-    escucha = setTimeout(preguntar, e && e.abierta ? 0 : 1500);
+    // Con la ronda cerrada, el que figura es el de antes: no cuenta.
+    if(e && e.abierta && Number.isInteger(e.primero)){
+      escucha = null; s.turno++; alPulsar(s.lugares.indexOf(e.primero)); return;
+    }
+    // Nadie arriesgó en 5 minutos: se cierra también en la base, para que
+    // ningún celular crea que llegó primero cuando ya nadie lo mira.
+    if(Date.now() - empezo > PAUSA_MS){ cerrarPulsadores(true); alCortar(); return; }
+    // La base tiene la ronda cerrada: el aviso de abrirla se perdió. Va de nuevo.
+    if(e && !e.abierta){ abrir(); return; }
+    // Volvió sin novedad: se pregunta enseguida. Sin respuesta (se cortó la
+    // red) se espera un poco.
+    escucha = setTimeout(preguntar, e ? 0 : 1500);
   };
-  // La primera pregunta sale recién cuando la base ya abrió la ronda
-  apiSuave("/sala/ronda", { codigo: s.codigo, clave: s.clave, abierta: true, equipos })
-    .then(()=>{ escucha = setTimeout(preguntar, 300); });
+  abrir();   // la primera pregunta sale recién cuando la base ya abrió la ronda
 }
 // Ya eligieron quién canta (o se salteó): nadie más puede pulsar. El que
 // ganó lo sigue viendo en su celular hasta que la canción termina, que es
 // cuando se llama con limpiar.
-let limpia = true;      // la base no recuerda a nadie de una canción anterior
 export function cerrarPulsadores(limpiar){
   dejarDeEscuchar();
   if(!sala || (!abierta && (!limpiar || limpia))) return;
   abierta = false;
   limpia = Boolean(limpiar);
-  apiSuave("/sala/ronda", { codigo: sala.codigo, clave: sala.clave, abierta: false, limpiar: Boolean(limpiar) });
+  avisar({ abierta: false, limpiar: Boolean(limpiar) });
 }
 function dejarDeEscuchar(){
   if(escucha){ clearTimeout(escucha); escucha = null; }
@@ -158,7 +265,7 @@ export async function entrarASala(codigo){
   mia = { codigo: s.codigo, equipos: s.equipos, equipo: null };
   try{
     const g = JSON.parse(sessionStorage.getItem(SS_EQUIPO));
-    if(g && g.codigo === s.codigo && g.equipo < s.equipos.length) mia.equipo = g.equipo;
+    if(g && g.codigo === s.codigo && s.equipos[g.equipo]) mia.equipo = g.equipo;
   }catch(_){}
   track("sala", { accion: "entrar", sala: s.codigo });
   pintar();
@@ -173,19 +280,45 @@ function elegirEquipo(i){
   try{ sessionStorage.setItem(SS_EQUIPO, JSON.stringify({ codigo: mia.codigo, equipo: i })); }catch(_){}
   pintar();
 }
-function cambiarEquipo(){ if(mia){ mia.equipo = null; pintar(); } }
+function cambiarEquipo(){ if(mia){ mia.equipo = null; pintar(); refrescar(); } }
 
-function pintar(){
+// Los equipos pueden cambiar después de haber entrado (un nombre, uno nuevo, uno
+// que se quitó). Se actualiza lo que haya cambiado sin tocar el resto.
+function actualizarEquipos(equipos){
+  if(!Array.isArray(equipos) || JSON.stringify(equipos) === JSON.stringify(mia.equipos)) return;
+  mia.equipos = equipos;
+  if(mia.equipo === null){ pintar(); return; }
+  if(!equipos[mia.equipo]){
+    mia.equipo = null;
+    pintar("Tu equipo ya no está en la partida");
+    return;
+  }
+  const el = document.getElementById("puls-eq");
+  if(el && el.textContent !== equipos[mia.equipo]){ el.textContent = equipos[mia.equipo]; entrar(el, 4); }
+}
+async function refrescar(){
+  if(!mia) return;
+  const m = mia;
+  const s = await apiSuave("/sala?codigo=" + encodeURIComponent(m.codigo));
+  if(s && mia === m && document.getElementById("pulsador").childElementCount) actualizarEquipos(s.equipos);
+}
+// Al volver a mirar el celular, que los equipos sean los de ahora
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) refrescar(); });
+
+function pintar(aviso){
   const box = document.getElementById("pulsador");
   if(mia.equipo === null){
     box.innerHTML = `<p class="hola"><small>Sala ${mia.codigo}</small>¿De qué equipo sos?</p>
-      <div class="teamgrid puls-equipos">${mia.equipos.map((n, i)=>
-        `<button type="button" class="btn lime big" style="--i:${i}" onclick="salaElegir(${i})">${esc(n)}</button>`).join("")}</div>`;
+      ${aviso ? `<p class="puls-estado" id="puls-aviso" role="status">${esc(aviso)}</p>` : ""}
+      <div class="teamgrid puls-equipos">${mia.equipos.map((n, i)=> !n ? "" :
+        `<button type="button" class="btn lime big" style="--i:${i}" onclick="salaElegir(${i})">${esc(n)}</button>`).join("")}</div>
+      <button type="button" class="linkish" onclick="salaRefrescar()">¿No está tu equipo? Actualizar la lista</button>`;
+    if(aviso) entrar(document.getElementById("puls-aviso"));
     return;
   }
   box.innerHTML = `<div class="puls-top">
       <span class="pill">Sala ${mia.codigo}</span>
-      <button type="button" class="linkish" onclick="salaCambiar()">${esc(mia.equipos[mia.equipo])} · cambiar</button>
+      <button type="button" class="linkish" onclick="salaCambiar()"><span id="puls-eq">${esc(mia.equipos[mia.equipo])}</span> · cambiar</button>
     </div>
     <button type="button" class="puls-btn" id="puls-btn" onclick="salaPulsar()" aria-label="¡Yo! Arriesgar">
       <span class="puls-onda" aria-hidden="true"></span>
@@ -212,7 +345,7 @@ function despues(){
 
 const MENSAJES = {
   primero:  "¡Llegaste primero! A cantar 🎤",
-  cerrada:  "Todavía no suena nada",
+  cerrada:  "Esperá a que suene la canción",
   excluido: "Tu equipo ya arriesgó en esta",
   no:       "La sala ya no existe",
   error:    "No hay conexión. Probá de nuevo",
@@ -229,8 +362,9 @@ async function pulsar(){
   try{ r = await api("/sala/yo", { codigo: mia.codigo, equipo: mia.equipo }); }
   catch(_){ r = { estado: "error" }; }
   enviando = false;
-  if(!document.getElementById("puls-btn")) return;      // cambió de pantalla mientras tanto
-  if(Array.isArray(r.equipos)) mia.equipos = r.equipos;
+  if(!mia || !document.getElementById("puls-btn")) return;      // cambió de pantalla mientras tanto
+  actualizarEquipos(r.equipos);
+  if(mia.equipo === null) return;                      // ese equipo ya no está: quedó la lista para elegir otro
   const estado = r.estado || "error";
   btn.classList.add(estado);
   est.textContent = estado === "tarde"
@@ -252,4 +386,4 @@ async function pulsar(){
   }, estado === "primero" ? 6000 : 2500);
 }
 
-Object.assign(window, { salaElegir: elegirEquipo, salaCambiar: cambiarEquipo, salaPulsar: pulsar, compartirSala, salaDespues: despues });
+Object.assign(window, { salaElegir: elegirEquipo, salaCambiar: cambiarEquipo, salaPulsar: pulsar, salaRefrescar: refrescar, compartirSala, salaDespues: despues });

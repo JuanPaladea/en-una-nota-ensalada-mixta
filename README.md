@@ -83,6 +83,9 @@ Después se **revela** la canción y el grupo decide si la pegó.
   entra desde su celular (`?sala=…`) y toca **¡YO!**; gana el primero que llega a la base y queda
   elegido en la pantalla del que maneja. No hay conexión en tiempo real: los celulares solo avisan
   cuando tocan y el que maneja pregunta a la base mientras hay una canción en juego.
+  Cada equipo tiene un lugar fijo en la sala: quitar o renombrar uno no cambia de equipo a los demás
+  celulares. La sala sobrevive a recargar la página, y si nadie toca en 5 minutos los pulsadores quedan
+  en pausa hasta que se vuelve a reproducir.
 - **Reportar una canción**: con la canción revelada, un botón en la esquina de la tapa para avisar que
   es otra versión, que arranca en silencio, etc. Se miran con `npm run reportes`. Además,
   `npm run revisar` le pregunta a YouTube qué videos de `data.js` ya no existen o no se pueden insertar.

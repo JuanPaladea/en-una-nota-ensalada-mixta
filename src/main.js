@@ -15,7 +15,7 @@ import { estadisticas, logrosNuevos, logroNuevoHtml } from "./logros.js";
 import { armarFija, traerDesafio, desafioEnMemoria, diaProvisional, desafioLocal, guardarDesafioLocal, rachaDesafio, tarjetaDesafioHtml, fechaCorta,
   traerDuelo, crearDuelo, anotarDuelo, dueloLocal, nombreParaDuelo, rivalDe, tablaDueloHtml, veredicto, LINK_DUELO } from "./fijas.js";
 import { codigoDelLink } from "./ligas.js";
-import { abrirSala, cerrarSala, salaActual, abrirPulsadores, cerrarPulsadores, invitacionHtml, pitido, salaDelLink, entrarASala } from "./sala.js";
+import { abrirSala, cerrarSala, recuperarSala, salaActual, cambiaronEquipos, quitarDeSala, lugaresDeSala, ponerLugares, abrirPulsadores, cerrarPulsadores, invitacionHtml, pitido, salaDelLink, entrarASala } from "./sala.js";
 import { vigia, esIOS, quieto } from "./espera.js";
 import { cafeMini, tocaPedir, mirarCafecitos } from "./cafecito.js";
 import { animar, entrar, golpe, flotar, volar, cancelarVuelos, contar, fijar, temblar, papelitos, pastilla, indicadorTabs } from "./motion.js";
@@ -283,6 +283,7 @@ function guardarEnCurso(){
       sonadas: played.filter(k=> !currentSong || k!==currentSong.key),
       generos: [...selectedGenres], decadas: [...decadas], canciones: opts.maxSongs,
       inicio: inicioPartida, cuando: Date.now(),
+      sala: lugaresDeSala(teams.length),     // de qué equipo es cada celular
     }));
   }catch(_){}
 }
@@ -324,6 +325,7 @@ function retomarPartida(){
   if(pool.length===0){ olvidarEnCurso(); renderRetomar(); return; }
   teams = p.equipos.slice(0, 12).map(t=> ({ name:String(t.name).slice(0, 20), score:Math.max(0, Math.trunc(Number(t.score)) || 0) }));
   saveTeams();
+  ponerLugares(p.sala);
   limpiarMarcador();
   document.getElementById("s-game").classList.add("grupo");
   played = p.sonadas.filter(k=> typeof k === "string");
@@ -547,11 +549,12 @@ function sugerirPulsadores(){
     ? `Con ${teams.length} equipos cuesta saber quién gritó primero: que cada uno toque ¡YO! en su celular`
     : "Cada equipo toca ¡YO! en el suyo y el juego dice quién fue primero";
 }
+const nombresEquipos = ()=> teams.map((t, i)=> t.name.trim() || "Equipo " + (i + 1));
 async function setPulsadores(si){
   const chk = document.getElementById("opt-pulsadores");
   if(!si){ cerrarSala(); renderPulsadores(); return; }
   chk.disabled = true;
-  const codigo = await abrirSala(teams.map((t, i)=> t.name.trim() || "Equipo " + (i + 1)));
+  const codigo = await abrirSala(nombresEquipos());
   chk.disabled = false;
   if(!codigo) alert("No pudimos abrir la sala de pulsadores. Revisá la conexión y probá de nuevo.");
   renderPulsadores();
@@ -638,7 +641,7 @@ function saveTeams(){ save(LS_TEAMS, teams.map(t => t.name)); }
 
 function addTeam(name){
   teams.push({name: name||"", score:0});
-  saveTeams();
+  saveTeams(); cambiaronEquipos(nombresEquipos());
   renderTeams();
 }
 function renderTeams(){
@@ -669,8 +672,12 @@ function setModo(m){
   document.getElementById("solo-box").hidden = !solo;
   document.getElementById("opt-penalty-box").hidden = solo;
 }
-function setTeamName(i, val){ if(teams[i]){ teams[i].name = val; saveTeams(); } }
-function removeTeam(i){ teams.splice(i,1); saveTeams(); renderTeams(); }
+function setTeamName(i, val){ if(teams[i]){ teams[i].name = val; saveTeams(); cambiaronEquipos(nombresEquipos()); } }
+function removeTeam(i){
+  teams.splice(i,1); saveTeams();
+  quitarDeSala(i); cambiaronEquipos(nombresEquipos());
+  renderTeams();
+}
 
 // Las canciones propias de YouTube van con la ficha "Mis canciones", igual
 // que los audios (antes se mezclaban siempre, y no se podía jugar solo con
@@ -1684,8 +1691,8 @@ function backToDecide(){
   clearSnippetTimer(); continuousMode=false;
   phase='decide'; answeringTeam=-1;
   setCover("✋ ¿Quién arriesga?", true);
-  renderPhase(); renderBoard();
   escucharPulsadores();
+  renderPhase(); renderBoard();
 }
 
 /* ---- Pulsadores (sala.js) ----
@@ -1693,9 +1700,10 @@ function backToDecide(){
    celulares pueden tocar "¡YO!". El primero que llega corta el audio y queda
    elegido, igual que si lo hubieran tocado en esta pantalla. */
 let escuchando = false;
+let enPausa = false;     // nadie tocó en 5 minutos: se reabren al volver a reproducir
 function escucharPulsadores(){
   if(modo!=='grupo' || !salaActual() || escuchando) return;
-  escuchando = true;
+  escuchando = true; enPausa = false;
   abrirPulsadores(teams.map(t=> t.name), (i)=>{
     escuchando = false;
     if(pantalla!=="s-game" || !teams[i] || !['listening','continuous','decide'].includes(phase)) return;
@@ -1705,12 +1713,22 @@ function escucharPulsadores(){
     flash("var(--lime)");
     track("sala", { accion: "pulso", numero: songNo, sala: (salaActual() || {}).codigo || "" });
     pickTeam(i);
-  });
+  }, pulsadoresCortados);
+}
+// Se dejaron de escuchar los celulares sin que nadie toque: que la pantalla lo
+// diga, en vez de seguir invitando a tocar un botón que no hace nada.
+function pulsadoresCortados(){
+  escuchando = false;
+  enPausa = Boolean(salaActual());
+  renderPulsadores();
+  if(pantalla!=="s-game" || phase!=='decide') return;
+  renderPhase();
+  entrar(document.getElementById("phase-sub"));
 }
 // limpiar: la canción terminó, que la base olvide quién había pulsado
 function callarPulsadores(limpiar){
   if(!escuchando && !salaActual()) return;
-  escuchando = false;
+  escuchando = false; enPausa = false;
   cerrarPulsadores(limpiar);
 }
 
@@ -2175,8 +2193,9 @@ function renderGrupo(c, t, sub){
     c.innerHTML=botonesDecidir(false);
   } else if(phase==='decide'){
     t.textContent="✋ ¿Quién arriesga?";
-    sub.textContent = salaActual()
-      ? "Toquen ¡YO! en el celular (sala " + salaActual().codigo + ") — o elijan acá"
+    sub.textContent = salaActual() && enPausa
+      ? "Los pulsadores quedaron en pausa: escuchen 1 segundo más y vuelven"
+      : salaActual() ? "Toquen ¡YO! en el celular (sala " + salaActual().codigo + ") — o elijan acá"
       : "Elijan quién canta la que sigue — o escuchen un poco más";
     c.innerHTML=botonesDecidir(true);
   } else if(phase==='answering'){
@@ -2837,6 +2856,8 @@ function boot(){
   // y ?liga= (la toma cuenta.js cuando hay sesión). Se sacan de la barra.
   codigoDelLink();
   const sala = salaDelLink();
+  // Se recargó la pantalla que maneja la partida: la sala sigue abierta
+  if(sala === null && recuperarSala(pulsadoresCortados)) renderPulsadores();
   const q = new URLSearchParams(location.search);
   const duelo = q.get("duelo"), lista = q.get("lista");
   const genero = q.get("genero"), modoLink = q.get("modo");

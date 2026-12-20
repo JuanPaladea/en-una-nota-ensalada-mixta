@@ -126,10 +126,11 @@ const CODIGO_SALA = /^[A-Z]{4}$/;
 
 // Un texto corto escrito por alguien: sin espacios de más y con tope.
 const texto = (v, max)=> typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
-// Los nombres de los equipos de una sala: de 1 a 12, de hasta 20 letras.
+// Los nombres de los equipos de una sala: de 1 a 12, de hasta 20 letras. null es
+// el lugar de un equipo que se quitó: queda vacío, así los demás no se corren.
 function equiposValidos(v){
-  if(!Array.isArray(v) || v.length < 1 || v.length > 12) return null;
-  return v.map((n, i)=> texto(n, 20) || "Equipo " + (i + 1));
+  if(!Array.isArray(v) || v.length < 1 || v.length > 12 || v.every(n=> n === null)) return null;
+  return v.map((n, i)=> n === null ? "" : texto(n, 20) || "Equipo " + (i + 1));
 }
 // Enteros para un smallint[] de la base ("{1,2,3}"), o null si alguno no lo es.
 function enteros(v, min, max, tope){
@@ -531,8 +532,8 @@ const RUTAS = {
     const f = await sql()`select public.sala_crear(array(select jsonb_array_elements_text(${JSON.stringify(equipos)}::jsonb))) as r`;
     return json(f[0].r);
   },
-  // Abre o cierra los pulsadores. excluidos: equipos que ya erraron esta
-  // canción · equipos (opcional): los nombres, si cambiaron · limpiar: al
+  // Abre o cierra los pulsadores. excluidos: equipos que no pueden pulsar (los
+  // lugares vacíos) · equipos (opcional): los nombres, si cambiaron · limpiar: al
   // cerrar, olvidar también quién había pulsado (la canción ya terminó).
   "POST /sala/ronda": async ({ req })=>{
     const { codigo, clave, abierta, excluidos = [], equipos, limpiar } = await cuerpo(req);

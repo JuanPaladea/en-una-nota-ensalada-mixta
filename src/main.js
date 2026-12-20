@@ -16,7 +16,8 @@ import { armarFija, traerDesafio, desafioEnMemoria, diaProvisional, desafioLocal
   traerDuelo, crearDuelo, anotarDuelo, dueloLocal, nombreParaDuelo, rivalDe, tablaDueloHtml, veredicto, LINK_DUELO } from "./fijas.js";
 import { codigoDelLink } from "./ligas.js";
 import { abrirSala, cerrarSala, salaActual, abrirPulsadores, cerrarPulsadores, invitacionHtml, pitido, salaDelLink, entrarASala } from "./sala.js";
-import { vigia } from "./espera.js";
+import { vigia, esIOS, quieto } from "./espera.js";
+import { cafeMini, tocaPedir, mirarCafecitos } from "./cafecito.js";
 import { animar, entrar, golpe, flotar, volar, cancelarVuelos, contar, fijar, temblar, papelitos, pastilla, indicadorTabs } from "./motion.js";
 
 /* ============================================================
@@ -967,24 +968,41 @@ function datosSinAudio(accion, ms){
 const espera = vigia({
   alDemorar(){
     if(!enEscucha()) return;
+    // Quieto a esta altura no está cargando: se le insiste una vez y, en el
+    // iPhone, no se esperan los 8 segundos para ofrecer el toque directo
+    if(mediaKind==='yt' && quieto(estadoYt())){
+      try{ yt.unMute(); yt.setVolume(100); yt.playVideo(); }catch(_){}
+      if(esIOS()){ noArranca(); return; }
+    }
     demorado = true;
     setCover("⏳ Cargando la canción…", true);
   },
-  alFallar(){
-    if(!enEscucha()) return;
-    sinAudio = true; demorado = false;
-    track("sin_audio", datosSinAudio("aviso"));
-    setCover("🔇 No arranca", true);
-    renderPhase();
-  },
+  alFallar(){ if(enEscucha() && !sinAudio) noArranca(); },
 });
+function estadoYt(){ try{ return yt.getPlayerState(); }catch(_){ return null; } }
+function noArranca(){
+  sinAudio = true; demorado = false;
+  track("sin_audio", datosSinAudio("aviso"));
+  // Para saber después si sonó por el toque directo: tocar el reproductor le da el foco
+  if(reproductorConFoco()) document.activeElement.blur();
+  setCover(toqueDirecto() ? "" : "🔇 No arranca", true);
+  renderPhase();
+}
+/* El toque directo (iPhone y iPad). El reproductor de YouTube es una página de
+   otro sitio: cuando se toca un botón nuestro, el permiso para sonar le llega
+   prestado, vence al segundo y en iOS 27 a veces se pierde en el camino. Por eso
+   "Probar de nuevo" fallaba la mitad de las veces. Con la ayuda a la vista la
+   tapa deja pasar el toque (.directa en styles.css) y cae en el reproductor, que
+   así arranca con un permiso propio. La canción sigue tapada. */
+const toqueDirecto = ()=> sinAudio && mediaKind==='yt' && ytReady && esIOS();
+const reproductorConFoco = ()=> Boolean(document.activeElement) && document.activeElement.id==="ytplayer";
 // El audio arrancó de verdad (lo avisan YouTube o el <audio>)
 function audioSono(){
   const tardo = espera.sono();
   sonoEsta = true;
   if(!enEscucha()){ sinAudio = false; demorado = false; esperaReintento = false; return; }
   // Llegó solo mientras la ayuda estaba a la vista: era la conexión
-  if(sinAudio) track("sin_audio", datosSinAudio("sono", tardo));
+  if(sinAudio) track("sin_audio", datosSinAudio(toqueDirecto() && reproductorConFoco() ? "sono_toque" : "sono", tardo));
   // Sonó después de "Probar de nuevo": el reintento sirvió (si no, vuelve el aviso)
   else if(esperaReintento) track("sin_audio", datosSinAudio("sono_reintento", tardo));
   esperaReintento = false;
@@ -1010,6 +1028,11 @@ function reintentarAudio(){
     mediaResume();
   } else if(s.local){
     playLocal(s);
+  } else if(esIOS() && reintentos===1 && [2, 5].includes(estadoYt())){
+    // Ya está cargada y frenada: volver a bajarla gasta el permiso del toque,
+    // que dura un segundo. Si así tampoco suena, la próxima se carga de cero.
+    prebuffering = false;
+    try{ yt.unMute(); yt.setVolume(100); yt.playVideo(); }catch(_){}
   } else {
     preparedFor = null; prebuffering = false;
     try{
@@ -1516,9 +1539,13 @@ function accionesTapa(){
   const el = document.getElementById("tapa-acc");
   const listo = phase==='ready' && !sinAudio;
   cover.classList.toggle("tocable", listo && Boolean(el));
+  cover.classList.toggle("directa", toqueDirecto());
   if(!el) return;
   let html = "";
-  if(sinAudio){
+  if(toqueDirecto()){
+    // No es un botón: el toque pasa de largo y lo recibe el reproductor
+    html = `<span class="btn cyan tapa-play tapa-directa"><span class="dedo" aria-hidden="true">👆</span> Tocá acá para que suene</span>`;
+  } else if(sinAudio){
     html = "";
   } else if(listo){
     html = `<button type="button" class="btn cyan tapa-play">▶ Reproducir 1 segundo</button>`;
@@ -2086,6 +2113,12 @@ function renderPhase(){
   renderLadder();
   if(sinAudio && enEscucha()) renderSinAudio(c, t, sub);
   else if(modo==='solo') renderSolo(c, t, sub); else renderGrupo(c, t, sub);
+  // Con muchos equipos en un celular bajo no entra sin achicar la foto de la canción
+  const entraCafe = modo==='solo' || teams.length <= 2 || innerHeight >= 740;
+  if(phase==='answering' && (revealed || skipping || soloRes) && entraCafe && tocaPedir(songNo, esUltima())){
+    c.insertAdjacentHTML("beforeend", cafeMini("partida", `Van <b>${songNo} canciones</b>, gratis y sin anuncios`));
+    mirarCafecitos(c);
+  }
   accionesTapa();
   // Antes de elegir, abajo están siempre los mismos botones (apagados mientras
   // suena): pasar de uno a otro no los hace entrar de nuevo ni mueve la tapa
@@ -2100,11 +2133,13 @@ function renderPhase(){
 // siempre, que con la canción en silencio no servían de nada.
 function renderSinAudio(c, t, sub){
   const propia = currentSong && currentSong.local;
-  t.textContent = "🔇 No arranca el audio";
-  sub.textContent = propia ? "Puede que ese archivo no se pueda leer"
+  const directo = toqueDirecto();
+  t.textContent = directo ? "👆 Falta un toque" : "🔇 No arranca el audio";
+  sub.textContent = directo ? "El celular frenó el audio: tocá la tapa y arranca"
+    : propia ? "Puede que ese archivo no se pueda leer"
     : sonoEsta ? "Se cortó la conexión con YouTube"
     : "Puede ser la conexión o este video";
-  c.innerHTML = `<button class="btn cyan big" onclick="reintentarAudio()">🔁 Probar de nuevo</button>
+  c.innerHTML = `<button class="btn ${directo ? "ghost" : "cyan big"}" onclick="reintentarAudio()">🔁 Probar de nuevo</button>
     ${sonoEsta
       ? `<button class="btn ghost" onclick="stopPlayback()">✋ Cortar</button>`
       : `<button class="btn amber" onclick="otraCancion()">⏭ Probar con otra canción</button>`}`;
@@ -2504,7 +2539,13 @@ async function retar(btn){
 // cartel fijo al pie casi nadie lo tocaba). La tarjeta entera, solo en los
 // momentos altos y con un texto para cada uno: era la misma en todas las
 // partidas, cada persona la veía casi cinco veces y la tocaba 1 de cada 100.
-// En el resto de las partidas queda solo el botón.
+// En el resto de las partidas va una versión corta, con una frase que cambia:
+// solo el botón, en contorno, lo tocaban 5 de cada 1000.
+const FRASES_CHICO = [
+  (p, c)=> `Ya van <b>${c} canciones</b>, gratis y sin anuncios.`,
+  ()=> `Lo hago solo, en mis ratos libres. Un cafecito paga <b>canciones nuevas</b>.`,
+  (p)=> `<b>${p} partidas</b> sin un solo anuncio. Ayudame a que siga así.`,
+];
 const PARTIDAS_PARA_PEDIR = 1;
 const DESCANSO_PEDIDO = 3;   // partidas entre dos tarjetas enteras, salvo que toque un hito
 const CON_QR = "(min-width:960px) and (hover:hover) and (pointer:fine)";   // la misma consulta que en styles.css
@@ -2540,7 +2581,7 @@ function pedirCafecito(){
   const momento = momentoCafecito();
   momentoPedido = momento || "chico";
   caja.classList.toggle("chico", !momento);
-  let titulo = "Bancá el proyecto", texto = "";
+  let titulo = "Bancá el proyecto", texto = FRASES_CHICO[p % FRASES_CHICO.length](p, c);
   if(momento === "primera"){
     titulo = solo ? "¿Te gustó?" : "¿Les gustó?";
     texto = `Ya ${solo ? "jugaste" : "jugaron"} <b>1 partida</b> con <b>${plural(c, "canción", "canciones")}</b>. ` +
@@ -2554,9 +2595,9 @@ function pedirCafecito(){
     texto = `De <b>${recordPrevio}</b> a <b>${soloPuntos} puntos</b>. ` +
       `Si el juego ya te viene acompañando, un cafecito paga las canciones nuevas 💛`;
   } else if(momento === "gano"){
-    titulo = "El que pierde, invita";
-    texto = `Ganó <b>${esc(ganadorUnico().name)}</b>. ¿Y si los que perdieron invitan el cafecito? ` +
-      `Con eso se suman canciones nuevas 💛`;
+    titulo = "¿La están pasando bien?";
+    texto = `Ganó <b>${esc(ganadorUnico().name)}</b>. Esto lo hago solo, en mis ratos libres: ` +
+      `si entre todos ponen un cafecito, hay canciones nuevas para la próxima 💛`;
   }
   document.getElementById("cafe-final").textContent = titulo;
   document.getElementById("cafecito-txt").innerHTML = texto;
@@ -2568,7 +2609,7 @@ function pedirCafecito(){
   }
   // Contra los clics en "cafecito" da la conversión del pedido, momento por momento.
   const conQr = !!momento && !!window.matchMedia && matchMedia(CON_QR).matches;
-  track("cafecito_visto", { partidas: p, canciones: c, momento: momentoPedido, qr: conQr ? "si" : "no" });
+  track("cafecito_visto", { desde: "final", partidas: p, canciones: c, momento: momentoPedido, qr: conQr ? "si" : "no" });
 }
 
 // La imagen que se comparte se muestra ya armada en la pantalla final: antes
@@ -2791,6 +2832,7 @@ function boot(){
     try{ save(LS_PROPIAS, true); }catch(_){}
   }
   show("s-inicio");
+  mirarCafecitos();
   // Links que abren algo: ?sala= (el pulsador de un celular), ?duelo=, ?lista=
   // y ?liga= (la toma cuenta.js cuando hay sesión). Se sacan de la barra.
   codigoDelLink();

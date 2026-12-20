@@ -88,6 +88,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
           <span>Mi cuenta</span>
         </button>
+        <!-- No es una sección: abre Cafecito. Siempre a la vista, menos en la partida -->
+        <a class="tab tab-cafe" href="https://cafecito.app/juanpaladea" rel="noopener noreferrer" target="_blank"
+           data-cafecito="barra" aria-label="Invitame un cafecito">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 2.5v3M12.5 2.5v3"/></svg>
+          <span>Cafecito</span>
+        </a>
       </nav>
       <!-- Avatar o "Entrar" (lo arma src/cuenta.js) -->
       <div id="nav-cuenta" class="nav-cuenta"></div>
@@ -292,6 +298,8 @@
           </div>
           <p class="hint rk-nota">Cuentan solo las partidas de 10 canciones adivinando el título. El semanal arranca de cero cada viernes y el mensual cada día 1. En el de un género entran las partidas jugadas solo con ese género. A igual puntaje queda arriba el que lo hizo primero. En el ranking se ve solo un nombre corto.</p>
           <button type="button" class="btn ghost big rk-jugar" onclick="elegirModo('solo')">🎧 Jugar un jugador</button>
+          <a class="cafe-mini" href="https://cafecito.app/juanpaladea" rel="noopener noreferrer" target="_blank" data-cafecito="ranking"
+            ><span aria-hidden="true">☕</span><span>El ranking es gratis y sin anuncios. ¿Lo bancás?</span><b>Invitar</b></a>
         </div>
       </div>
     </section>
@@ -481,7 +489,7 @@
           <!-- Al terminar es cuando más ganas hay de bancar el juego: va a mano,
                debajo de Revancha. La tarjeta entera sale en los momentos altos
                (primera partida, hitos, récord, un ganador) y con un texto para
-               cada uno; el resto de las partidas queda solo el botón (clase
+               cada uno; el resto de las partidas va en una versión corta (clase
                "chico"). Lo arma pedirCafecito() en main.js. -->
           <section id="cafecito-final" class="cafecito" aria-labelledby="cafe-final" hidden>
             <div class="cafe-top">

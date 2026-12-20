@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { vigia, DEMORA_MS, FALLA_MS } from "../src/espera.js";
+import { vigia, esIOS, quieto, DEMORA_MS, FALLA_MS } from "../src/espera.js";
 
 // Un vigía con los relojes de mentira y la lista de lo que avisó
 function armar(t){
@@ -60,4 +60,16 @@ test("volver a esperar empieza la cuenta de nuevo", (t)=>{
   assert.deepEqual(avisos, []);
   pasar(100);
   assert.deepEqual(avisos, ["demora"]);
+});
+
+test("el iPhone y el iPad se reconocen; la Mac y Android, no", ()=>{
+  const nav = (userAgent, maxTouchPoints = 0)=> ({ userAgent, maxTouchPoints });
+  assert.equal(esIOS(nav("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15", 5)), true);
+  assert.equal(esIOS(nav("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", 5)), true, "iPad");
+  assert.equal(esIOS(nav("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", 0)), false, "Mac");
+  assert.equal(esIOS(nav("Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36", 5)), false);
+});
+
+test("cargando o sonando no es estar quieto", ()=>{
+  assert.deepEqual([-1, 0, 1, 2, 3, 5].filter(quieto), [-1, 0, 2, 5]);
 });

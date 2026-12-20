@@ -161,6 +161,7 @@
 .puls-estado{margin:0;min-height:1.4em;font-weight:800;font-size:17px;color:var(--muted)}
 /* Al pie del pulsador: para cuando termine la partida (sala.js) */
 .puls-despues{margin-top:6px;font-size:14px}
+.pulsador .cafe-mini{width:min(100%,380px);box-sizing:border-box;margin-top:14px}
 /* El interruptor de pulsadores, propuesto con 3 equipos o más (main.js) */
 .tog.sugerido{border:1.5px solid rgba(255,203,46,.55);border-radius:14px;padding:10px 12px;background:rgba(255,203,46,.06)}
 .tog.sugerido small{color:var(--paper)}

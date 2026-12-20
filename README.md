@@ -111,17 +111,24 @@ Después se **revela** la canción y el grupo decide si la pegó.
   solo en los **momentos altos**, con un texto para cada uno: la primera partida, los hitos
   (3, 5, 10 y cada 10 partidas), pasar un récord que ya se tenía en Un jugador y que gane
   un equipo con amigos. Entre dos tarjetas por récord o por ganador pasan al menos 3
-  partidas; en las demás queda solo el botón, en contorno. En la compu la tarjeta lleva
+  partidas; en las demás va una versión corta: una frase que cambia y el botón. En la compu la tarjeta lleva
   además un **QR** al mismo link (`public/qr-cafecito.svg`), para que cualquiera de la
   juntada lo escanee con su celular. Además hay una tarjeta en el inicio y en Mi cuenta que
-  explica para qué es (playlists nuevas, dominio y hosting, cero anuncios). Se miden las
-  veces que se muestra el pedido final (`cafecito_visto`, con `momento` y si llevaba `qr`)
-  y los clics (`cafecito`, con `desde`: `final`, `inicio` o `cuenta`). Lo que se escanea
+  explica para qué es (playlists nuevas, dominio y hosting, cero anuncios), un botón en la
+  barra de secciones y un renglón (`src/cafecito.js`) en el ranking, en los celulares que
+  hacen de pulsador y en la partida, cada 5 canciones y con la canción ya revelada. Se miden
+  las veces que se ve (`cafecito_visto`) y los clics (`cafecito`), los dos con `desde`:
+  `final`, `inicio`, `cuenta`, `barra`, `ranking`, `pulsador` o `partida`. El `final` sale cada
+  vez que se muestra, con `momento` y si llevaba `qr`; los demás, una vez por visita y solo
+  si llegaron a entrar en la pantalla. Lo que se escanea
   con el QR va directo a Cafecito y no se puede medir desde acá.
 - **Si el audio no arranca, se avisa** (`src/espera.js`): después de apretar "Reproducir", si YouTube tarda la
   tapa dice que está cargando y, si a los 8 segundos no sonó, en lugar de los botones de siempre aparecen **Probar de
   nuevo** y **Probar con otra canción** (esta última solo si la canción nunca llegó a sonar: si ya se
   escuchó, cambiarla sería esquivar la que no se sabe). Antes la pantalla decía "Sonando…" en silencio.
+  En el iPhone y el iPad el aviso sale a los 2,5 segundos si el reproductor se quedó quieto, y la tapa
+  pide **un toque que cae directo en el reproductor de YouTube** (`toqueDirecto` en `main.js`): el permiso para
+  sonar que le llega desde nuestros botones vence al segundo y en iOS 27 a veces se pierde.
   En la primera canción de la primera partida, además, se recuerda subir el volumen.
 - La canción se **precarga apenas se sortea** (muteada y tapada), así "Reproducir 1 segundo"
   suena al instante en vez de esperar a que bufferee.
@@ -287,7 +294,7 @@ La medición está en `src/analytics.js` (ID de la propiedad al principio; vací
 | `solo_respuesta` | Un jugador: se resuelve una canción | `respuesta` (acierto · error · no_se), `segundos`, `errados`, `puntos`, `numero` |
 | `partida_terminada` | Termina una partida | `modo_juego`, `motivo` (limit · agotada · manual), `origen`, `canciones`, `equipos`, `puntos_ganador`, `duracion_seg` |
 | `partida_abandonada` | Se cierra la pestaña en plena partida | `modo_juego`, `numero`, `momento` (ready · listening · continuous · decide · answering), `sono` (si · no: si esa canción llegó a sonar), `sin_audio` (si · no: si tenía el aviso a la vista), `origen`, `canciones_por_partida`, `duracion_seg` |
-| `sin_audio` | Se apretó reproducir y el audio no llegó | `accion` (aviso · reintentar · otra · sono · sin_reproductor), `momento`, `numero`, `modo_juego`, `tipo` (youtube · propia), `sono`, `reproductor` (estado del reproductor de YouTube: -1 sin empezar, 3 cargando) |
+| `sin_audio` | Se apretó reproducir y el audio no llegó | `accion` (aviso · reintentar · otra · sono · sono_reintento · sono_toque · sin_reproductor), `momento`, `numero`, `modo_juego`, `tipo` (youtube · propia), `sono`, `reproductor` (estado del reproductor de YouTube: -1 sin empezar, 3 cargando) |
 | `record_nuevo` | Un jugador: récord del navegador | `puntos`, `anterior`, `canciones_por_partida` |
 | `revancha` | Revancha / Jugar otra vez | `canciones`, `modo_juego` |
 | `error_youtube` | Un video no se pudo reproducir | `momento`, `codigo`, `video`, `cancion` |
@@ -304,7 +311,7 @@ La medición está en `src/analytics.js` (ID de la propiedad al principio; vací
 | `preferencia_cambiada` | Se cambia "Restar un punto" | `resta_puntos`, `desde` (setup · cuenta) |
 | `historial_reiniciado` | Se reinicia el historial de sonadas | `canciones` |
 | `compartir` | Link del juego o imagen del resultado | `que` (link · resultado), `desde`, `resultado`, `canciones`, `modo_juego` |
-| `cafecito_visto` / `cafecito` | Pedido al final / clic en un botón | `partidas`, `canciones`, `momento` (primera · hito · record · gano · chico), `qr` (si · no) / `desde`, `pantalla`, `partidas`, `momento` (solo desde `final`) |
+| `cafecito_visto` / `cafecito` | Se vio un pedido / clic en un botón | `desde` y, en el del final, `partidas`, `canciones`, `momento` (primera · hito · record · gano · chico), `qr` (si · no) / `desde`, `pantalla`, `partidas`, `momento` (solo desde `final`) |
 | `comentario` | Se manda el formulario | `estado` (enviado · error) |
 | `desafio` | Desafío del día | `accion` (empezar · terminar), `puntos`, `canciones` |
 | `duelo` | Duelos por link | `accion` (ver · empezar · terminar · crear), `jugado`, `jugaron`, `gano`, `puntos`, `canciones` |
@@ -322,8 +329,8 @@ acciones `lista_compartida` y `lista_importada`; `compartir`, `que: duelo`; y `p
 
 `origen` dice de dónde salió la partida: nueva (Armar partida) · repetir · revancha · retomada · desafio ·
 duelo. La revancha no manda `partida_iniciada` (tiene su propio evento): para contar partidas hay que
-sumar las dos. En `sin_audio`, `aviso` es que se mostró la ayuda (a los 8 segundos sin audio), `sono`
-que el audio llegó solo con la ayuda a la vista y `sin_reproductor` que el reproductor de YouTube no
+sumar las dos. En `sin_audio`, `aviso` es que se mostró la ayuda (a los 8 segundos sin audio; en iPhone, a los 2,5 si el reproductor está quieto), `sono`
+que el audio llegó solo con la ayuda a la vista, `sono_toque` que arrancó con el toque directo en la tapa y `sin_reproductor` que el reproductor de YouTube no
 había cargado al apretar reproducir.
 
 Propiedad de usuario: `con_cuenta` (si · no). Con sesión abierta va además el `user_id` (el ID interno

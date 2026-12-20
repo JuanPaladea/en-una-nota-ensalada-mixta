@@ -111,6 +111,8 @@
   .tab[data-tab="ranking"][aria-current="page"] svg{color:var(--amber)}
   .tab[data-tab="cuenta"][aria-current="page"] svg{color:var(--cyan)}
   .nav-cuenta{flex:none;display:flex;align-items:center}
+  /* El cafecito, en amarillo para que no se lea como una sección más */
+  .tab-cafe,.tab-cafe:hover{color:var(--ink);background:var(--amber);margin-left:4px}
   /* Oscuro como el "filled_black" del botón de Google, que lo reemplaza al cargar */
   .btn.google{background:#131314;color:#e3e3e3;border:1px solid #8e918f;display:inline-flex;align-items:center;justify-content:center;gap:10px;
     padding:10px 16px;font-size:15px;border-radius:12px}
@@ -147,6 +149,7 @@
     .tab{flex-direction:column;gap:1px;font-size:11.5px;padding:5px 4px 3px;border-radius:10px}
     .tab svg{width:22px;height:22px}
     .tab:hover,.tab[aria-current="page"]{background:none}
+    .tab-cafe,.tab-cafe:hover{color:var(--amber);background:none;margin-left:0}
     .tab::after{content:"";width:18px;height:3px;border-radius:2px;margin-top:2px;background:transparent}
     .tab[aria-current="page"]::after{background:currentColor}
     /* En el juego la rayita es una sola y se desliza de una sección a la otra
@@ -164,7 +167,7 @@
     body.sin-tabs .tabs{display:none}
   }
   /* la pastilla se va cuando no entra al lado del logo */
-  @media (max-width:400px),(min-width:861px) and (max-width:1020px){ .topnav .tagline{display:none} }
+  @media (max-width:400px),(min-width:861px) and (max-width:1120px){ .topnav .tagline{display:none} }
 
   /* Buttons */
   .btn{border:none;border-radius:16px;padding:14px 20px;font-weight:800;font-size:16px;cursor:pointer;
@@ -282,13 +285,20 @@
     .cafecito:not(.chico) .cafe-qr{display:flex;gap:14px;align-items:center;border:1px solid rgba(255,203,46,.35);
       border-radius:14px;padding:10px;background:rgba(255,203,46,.05)}
   }
-  /* Las partidas que no son un momento alto: queda solo el botón, en contorno,
-     para que la tarjeta entera vuelva a llamar la atención cuando aparece */
-  .cafecito.chico{border:0;background:none;box-shadow:none;padding:0;gap:0}
-  .cafecito.chico .cafe-top,.cafecito.chico .cafe-txt{display:none}
-  .cafecito.chico .btn{background:transparent;color:var(--amber);border:2px solid rgba(255,203,46,.45);box-shadow:none;
-    padding:12px 16px;font-size:16px;margin-top:0}
-  .cafecito.chico .btn:hover{border-color:var(--amber);background:rgba(255,203,46,.06)}
+  /* Las partidas que no son un momento alto: una frase y el botón, sin el
+     encabezado, para que la tarjeta entera vuelva a llamar la atención */
+  .cafecito.chico{border:1px solid rgba(255,203,46,.45);background:rgba(255,203,46,.06);box-shadow:none;padding:13px 14px;gap:10px}
+  .cafecito.chico .cafe-top{display:none}
+  .cafecito.chico .cafe-txt{text-align:center;font-size:14px;line-height:1.45}
+  .cafecito.chico .btn{padding:12px 16px;font-size:16px;margin-top:0}
+  /* Un renglón: en la partida cada 5 canciones, en el ranking y en el pulsador (src/cafecito.js) */
+  .cafe-mini{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 10px 9px 13px;border:1px solid rgba(255,203,46,.4);
+    border-radius:14px;background:rgba(255,203,46,.06);color:var(--muted);font-size:13.5px;font-weight:700;line-height:1.3;
+    text-align:left;text-decoration:none;transition:transform .16s var(--ease-out)}
+  .cafe-mini > span:nth-child(2){flex:1;min-width:0}
+  .cafe-mini span b{color:var(--paper)}
+  .cafe-mini > b{flex:none;background:var(--amber);color:var(--ink);border-radius:999px;padding:6px 13px;font-size:13.5px}
+  .cafe-mini:active{transform:scale(.98)}
   .pasos{display:none;list-style:none;padding:0;margin:0;grid-template-columns:repeat(3,1fr);gap:12px}
   .pasos li{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:rgba(255,255,255,.02);color:var(--muted);font-size:14px;line-height:1.45}
   .pasos b{display:block;font-family:var(--f-display);font-size:20px;color:var(--paper);margin-bottom:2px}
@@ -472,6 +482,20 @@
   .cover.tocable{cursor:pointer}
   .tapa-play{width:min(100%,340px);padding:20px 26px;font-size:21px;border-radius:999px}
   .cover.tocable:active .tapa-play{transform:translateY(4px);box-shadow:0 4px 0 rgba(0,0,0,.35)}
+  /* Toque directo (iPhone): la tapa se ve igual pero el toque cae en el
+     reproductor de YouTube, que está abajo. Las dos franjas siguen tapadas
+     también al toque: ahí YouTube pone el título y el logo, que abren el video
+     (y lo revelan). */
+  .cover.directa{pointer-events:none}
+  .cover.directa::before,.cover.directa::after{content:"";position:absolute;left:0;right:0;pointer-events:auto}
+  .cover.directa::before{top:0;height:30%}
+  .cover.directa::after{bottom:0;height:26%}
+  /* el botón al medio, lejos de las franjas, aunque la tapa quede baja */
+  .cover.directa .eq{display:none}
+  .cover.directa .tapa-acc{margin-top:0}
+  .tapa-directa{display:inline-block;box-sizing:border-box;text-align:center}
+  .dedo{display:inline-block;animation:dedo 1.1s var(--ease-out) infinite alternate}
+  @keyframes dedo{from{transform:translateY(3px)}to{transform:translateY(-4px)}}
   .cover .rev-t{font-family:var(--f-display);font-size:clamp(24px,5vw,38px);font-weight:800;color:var(--amber);margin-top:4px;line-height:1.05}
   .cover .rev-a{font-size:16px;color:var(--paper);opacity:.85;font-weight:700}
   /* Reveal: texto + imagen de la canción debajo */
@@ -959,7 +983,7 @@
      moviéndose solo aparece, y lo que se deslizaba cambia de lugar al toque.
      motion.js hace lo mismo con lo suyo (sin papelitos, vuelos ni sacudidas). */
   @media (prefers-reduced-motion:reduce){
-    .screen,.estreno #s-inicio *,#s-results.on .res-acc > *,.pod :is(.av,.n,.p),.rk-row,.sq.nuevo,.ladder .now.paso,.fav-bar span{animation:none!important}
+    .screen,.estreno #s-inicio *,#s-results.on .res-acc > *,.pod :is(.av,.n,.p),.rk-row,.sq.nuevo,.ladder .now.paso,.fav-bar span,.dedo{animation:none!important}
     .cover .rev .st,.cover .rev-t,.cover .rev-a,.cover .rev-img,#s-results.on .result-img,#s-results.on #res-record,.pod .blk{animation-name:aparece!important}
     .cover .rev-telon{animation-name:seva!important}
     .seg-pill,.tabs-ind,input.switch::after,.tab svg{transition:none}

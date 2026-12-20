@@ -36,3 +36,13 @@ export function vigia({ alDemorar, alFallar, demora = DEMORA_MS, falla = FALLA_M
     parar(){ parar(); desde = null; },
   };
 }
+
+// iPhone y iPad (que se presenta como una Mac, pero con pantalla táctil). Ahí
+// todos los navegadores usan el motor de Safari, y son los que más piden que
+// alguien toque para dejar sonar algo.
+export const esIOS = (nav = navigator)=> /iP(hone|ad|od)/.test(nav.userAgent)
+  || (/Macintosh/.test(nav.userAgent) && nav.maxTouchPoints > 1);
+
+// El reproductor de YouTube no está sonando (1) ni cargando (3): se le pidió el
+// audio y se quedó quieto. No es la conexión, es que el navegador no lo dejó.
+export const quieto = (estado)=> estado !== 1 && estado !== 3;

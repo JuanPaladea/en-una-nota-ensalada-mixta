@@ -13,6 +13,7 @@
 import { api, apiSuave } from "./api.js";
 import { esc } from "./utils.js";
 import { track } from "./analytics.js";
+import { cafeMini, mirarCafecitos } from "./cafecito.js";
 import { animar, calmo, temblar } from "./motion.js";
 
 export const LINK_SALA = "https://enunanota.com.ar/?sala=";
@@ -191,7 +192,9 @@ function pintar(){
       <span class="puls-t">¡YO!</span>
     </button>
     <p class="puls-estado" id="puls-estado" role="status">Tocá cuando sepas cuál es</p>
-    <button type="button" class="linkish puls-despues" onclick="salaDespues()">¿Ya terminaron? Jugá vos el desafío del día ›</button>`;
+    <button type="button" class="linkish puls-despues" onclick="salaDespues()">¿Ya terminaron? Jugá vos el desafío del día ›</button>
+    ${cafeMini("pulsador", "¿Te gusta el juego? Es gratis y sin anuncios")}`;
+  mirarCafecitos(box);
 }
 
 // Después de la partida, que este celular juegue por su cuenta: es la gente

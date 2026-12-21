@@ -33,10 +33,12 @@ const MOTIVOS = ["no_suena", "otra_cancion", "version", "empieza_mal", "otro"]; 
 // por hora entre todos: frena a un script, no a la gente.
 const TOPE_HORA = { reportes: 300, listas: 200, salas: 500 };
 const MAX_LISTA = 150;                     // canciones de una lista compartida
-// Lo que mira el que maneja una sala: la función espera hasta 6 segundos a que
+// Lo que mira el que maneja una sala: la función espera hasta 8 segundos a que
 // alguien pulse, mirando la base cada 300 ms, en vez de que el navegador
-// pregunte dos veces por segundo. Netlify corta una función a los 10 segundos.
-const SALA_ESPERA_MS = 6000;
+// pregunte dos veces por segundo. Netlify corta una función a los 10 segundos:
+// 8 deja margen para la última consulta. Cada pedido cuenta contra el límite
+// mensual de funciones, así que cuanto más larga la espera, menos pedidos.
+const SALA_ESPERA_MS = 8000;
 const SALA_PAUSA_MS = 300;
 
 // rateLimit: hasta 120 pedidos por minuto por IP; pasado eso Netlify responde
@@ -369,6 +371,47 @@ const RUTAS = {
     const res = await q.transaction(pasos);
     return json(res.every(f=> f[0].r === true));
   },
+  // Varios pasos de la partida en un solo pedido, en orden y juntos: el
+  // navegador los junta y los manda de a varios (cada pedido cuenta contra el
+  // límite de funciones de Netlify). Cada paso es { video, resolver } como en
+  // /solo/paso. La base no mira cuánto tardó cada canción sino la partida entera
+  // (ver solo_terminar), así que mandarlos juntos no le saca ningún control.
+  // reintento: si el pedido anterior ya se había aplicado entero, no se repite.
+  "POST /solo/pasos": async ({ req })=>{
+    const { partida, pasos, reintento = false } = await cuerpo(req);
+    if(!UUID.test(partida) || !Array.isArray(pasos) || pasos.length < 1 || pasos.length > 40) return json(false);
+    const lista = [];
+    for(const p of pasos){
+      const video = p && p.video !== undefined ? p.video : null;
+      const r = p && p.resolver != null ? resolucion(p.resolver) : null;
+      if(!p || (video !== null && !VIDEO.test(video)) || (p.resolver != null && !r)
+         || (video === null && r === null)) return json(false);
+      lista.push({ video, r });
+    }
+    if(reintento === true){
+      // El último paso ya está en la base: el primer intento llegó entero
+      const u = lista[lista.length - 1];
+      const e = await sql()`
+        select videos[cardinality(videos)] as ultimo, cardinality(videos) as nv,
+               coalesce(cardinality(segundos), 0) as ns, segundos[cardinality(segundos)] as seg
+        from public.partidas_en_curso where id = ${partida}::uuid and not guardada`;
+      if(e.length){
+        const f = e[0];
+        const hecho = u.video !== null
+          ? f.ultimo === u.video && (u.r ? f.ns === f.nv - 1 : true)
+          : f.nv === f.ns && f.seg === u.r.segundos;
+        if(hecho) return json(true);
+      }
+    }
+    const q = sql();
+    const consultas = [];
+    for(const { video, r } of lista){
+      if(r) consultas.push(q`select public.solo_resolver(${partida}::uuid, ${r.segundos}::smallint, ${r.titulo}::text, ${r.pistas}::smallint) as r`);
+      if(video !== null) consultas.push(q`select public.solo_sonar(${partida}::uuid, ${video}::text) as r`);
+    }
+    const res = await q.transaction(consultas);
+    return json(res.every(f=> f[0].r === true));
+  },
   // Los dos pasos por separado: los usan las páginas que quedaron abiertas con
   // la versión anterior.
   "POST /solo/sonar": async ({ req })=>{
@@ -550,7 +593,7 @@ const RUTAS = {
   // Lo que mira el que maneja la partida mientras suena: si ya pulsó alguien.
   // Va por POST para que la clave no viaje en la dirección. Con esperar, no
   // contesta hasta que pulse alguien, se cierre la ronda o pasen
-  // SALA_ESPERA_MS: un pedido cada 6 segundos en vez de dos por segundo.
+  // SALA_ESPERA_MS: un pedido cada 8 segundos en vez de dos por segundo.
   "POST /sala/estado": async ({ req })=>{
     const { codigo, clave, esperar } = await cuerpo(req);
     if(!CODIGO_SALA.test(codigo) || !UUID.test(clave)) return json(null);

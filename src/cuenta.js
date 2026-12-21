@@ -509,7 +509,7 @@ function verRankingDeLiga(id){
    el suyo; si algo no cierra, la descarta. Al terminar, con cuenta, la pasa al
    historial y al ranking.
    ============================================================ */
-let enCurso = null;   // { canciones, id, valida, propias, cola, resolvio }
+let enCurso = null;   // { canciones, id, valida, propias, cola, resolvio, pend }
 
 // Los pasos van en orden: cada uno sale recién cuando volvió el anterior. Un
 // corte de red no tira la partida: se insiste, avisando que es una repetición
@@ -518,10 +518,24 @@ let enCurso = null;   // { canciones, id, valida, propias, cola, resolvio }
 // Para hacer un pedido por canción y no dos, cómo salió una canción no se
 // manda enseguida: queda en p.resolvio y viaja con la que empieza a sonar
 // después, o sola al terminar la partida (ver mandarResolucion).
+//
+// Tampoco se manda un pedido por canción: los pasos se juntan en p.pend y viajan
+// de a PASOS_POR_PEDIDO, y lo que queda sale al terminar la partida. Cada pedido
+// cuenta contra el límite de funciones de Netlify, y la base controla el tiempo
+// sobre la partida entera (solo_terminar), no canción por canción.
+const PASOS_POR_PEDIDO = 6;
 function paso(p, datos){
+  if(!p.valida) return;
+  p.pend.push(datos);
+  if(p.pend.length >= PASOS_POR_PEDIDO) mandarPasos(p);
+}
+function mandarPasos(p){
+  if(!p.pend.length) return;
+  const pasos = p.pend;
+  p.pend = [];
   p.cola = p.cola.then(async ()=>{
     if(!p.valida) return;
-    if(!await apiInsistente("/solo/paso", (intento)=> ({ partida: p.id, ...datos, reintento: intento > 0 }))) p.valida = false;
+    if(!await apiInsistente("/solo/pasos", (intento)=> ({ partida: p.id, pasos, reintento: intento > 0 }))) p.valida = false;
   }).catch(()=>{ p.valida = false; });
 }
 function mandarResolucion(p){
@@ -537,7 +551,7 @@ export function soloEmpezar(canciones, extra = {}){
   enCurso = null;
   if(!cuentasActivas) return;
   const datos = { modo: extra.modo || "titulo", genero: extra.genero || null, dia: extra.dia || null, duelo: extra.duelo || null };
-  const p = { canciones, id: null, valida: true, propias: false, resolvio: null, ...datos };
+  const p = { canciones, id: null, valida: true, propias: false, resolvio: null, pend: [], ...datos };
   p.cola = apiInsistente("/solo/empezar", { canciones, ...datos })
     .then(id=>{ p.id = id; if(!id) p.valida = false; })
     .catch(()=>{ p.valida = false; });
@@ -610,7 +624,10 @@ export async function rankingFinal(resueltas){
   enCurso = null;
   partidaFinal = null;
   el.hidden = true;
-  if(resueltas) mandarResolucion(p);   // la última canción todavía no viajó
+  if(resueltas && p){
+    mandarResolucion(p);   // la última canción todavía no viajó
+    mandarPasos(p);        // ni los pasos que se estaban juntando
+  }
   partidaOk = cuentasActivas && p && resueltas
     ? p.cola.then(()=> p.valida ? p.id : null, ()=> null)
     : Promise.resolve(null);

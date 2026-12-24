@@ -2,7 +2,8 @@ import { defineConfig } from "vite";
 import { existsSync, readdirSync } from "node:fs";
 
 // Las páginas para buscadores (scripts/paginas.mjs): la de adivinar canciones,
-// una por género adentro de esa carpeta y la de las fiestas
+// una por género adentro de esa carpeta, la de las fiestas y la de partidas
+// personalizadas
 function paginasSeo(){
   const out = {};
   if(existsSync("adivinar-canciones/index.html")) out["adivinar-canciones"] = "adivinar-canciones/index.html";
@@ -12,6 +13,7 @@ function paginasSeo(){
     }
   }
   if(existsSync("juego-para-fiestas/index.html")) out["juego-para-fiestas"] = "juego-para-fiestas/index.html";
+  if(existsSync("partidas-personalizadas/index.html")) out["partidas-personalizadas"] = "partidas-personalizadas/index.html";
   return out;
 }
 

@@ -140,6 +140,11 @@ Después se **revela** la canción y el grupo decide si la pegó.
   reglas a la vista y las preguntas frecuentes plegadas, con datos estructurados `FAQPage`;
   imagen de OpenGraph en **PNG** (WhatsApp y Facebook no muestran previews en SVG) y
   `manifest.webmanifest` para instalarla desde el celular.
+- **Partidas personalizadas** (`/partidas-personalizadas/`): explica el servicio (armar la lista de un festejo y
+  ayudar a prepararla) y tiene un formulario de pedido que llega por Netlify Forms (formulario
+  `partidas-personalizadas`). Se cobra el armado, nunca escuchar las canciones. La arma `scripts/paginas.mjs` y
+  el envío es `src/pedido.js`. Se entrega con lo que ya hay: Mis canciones → Compartir esta lista por link
+  (hasta 150 canciones).
 - **Comentarios**: formulario en Mi cuenta → Ayuda (comentario + nombre y mail opcionales) que llega por
   **Netlify Forms** al mail configurado. Se manda sin recargar la página; si el envío falla
   (por ejemplo con `npm run dev`, donde no hay Netlify) ofrece mandar el mismo texto por mail.
@@ -200,6 +205,7 @@ ranking descartaría.
 │   ├── extras.css       # estilos y animaciones de todo lo anterior
 │   ├── share.js         # compartir el link del juego (lo usan las dos páginas)
 │   ├── como-se-juega.js # arranque de la página de Cómo se juega
+│   ├── pedido.js        # manda el formulario de partidas personalizadas
 │   ├── utils.js         # helpers puros (localStorage, escape, parseo de links)
 │   ├── idb.js           # persistencia de audios en IndexedDB
 │   └── styles.css       # estilos
@@ -316,6 +322,7 @@ La medición está en `src/analytics.js` (ID de la propiedad al principio; vací
 | `compartir` | Link del juego o imagen del resultado | `que` (link · resultado), `desde`, `resultado`, `canciones`, `modo_juego` |
 | `cafecito_visto` / `cafecito` | Se vio un pedido / clic en un botón | `desde` y, en el del final, `partidas`, `canciones`, `momento` (primera · hito · record · gano · chico), `qr` (si · no) / `desde`, `pantalla`, `partidas`, `momento` (solo desde `final`) |
 | `comentario` | Se manda el formulario | `estado` (enviado · error) |
+| `pedido` | Formulario de partidas personalizadas | `accion` (empezar · enviado · error) y, al enviarlo, `evento` (qué festejan) |
 | `desafio` | Desafío del día | `accion` (empezar · terminar), `puntos`, `canciones` |
 | `duelo` | Duelos por link | `accion` (ver · empezar · terminar · crear), `jugado`, `jugaron`, `gano`, `puntos`, `canciones` |
 | `logro` | La partida destrabó logros | `logros` (los ids, separados por coma) |

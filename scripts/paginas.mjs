@@ -1,5 +1,6 @@
 // Páginas para buscadores: una por género, una de "adivinar canciones" que las
-// junta y una para las fiestas.
+// junta, una para las fiestas y la de partidas personalizadas (el pedido por
+// formulario, que atiende src/pedido.js).
 //
 // La gente busca "juego de adivinar canciones de cumbia" o "juegos para Año
 // Nuevo", no "En una nota": cada página responde una de esas búsquedas, cuenta
@@ -20,6 +21,7 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SITIO = "https://enunanota.com.ar/";
 export const HUB = "adivinar-canciones";
 export const FIESTAS = "juego-para-fiestas";
+export const PEDIDOS = "partidas-personalizadas";
 
 // Lo que no sale de los datos: la dirección, cómo se nombra en una frase y una
 // bajada propia. Sin nombres de artistas acá: esos salen del catálogo.
@@ -163,7 +165,7 @@ function barra(pre){
   </header>`;
 }
 
-function pie(){
+function pie(script = "como-se-juega"){
   return `    <div class="footer-note">
       Hecho para jugar en casa · La app no aloja música: usa los videos de YouTube (o tus propios archivos de audio).<br>
       Para saber cuánta gente juega usamos Google Analytics, que mide el uso de forma anónima: no guardamos datos personales ni los vendemos.
@@ -171,7 +173,7 @@ function pie(){
   </main>
 
   <!-- El mismo script que Cómo se juega: estilos, medición y el botón de compartir -->
-  <script type="module" src="/src/como-se-juega.js"></script>
+  <script type="module" src="/src/${script}.js"></script>
 </body>
 </html>
 `;
@@ -255,7 +257,8 @@ ${barra(pre)}
 
         <h2 class="bloque-t lista-t"><span aria-hidden="true">🥗</span> Otros géneros</h2>
         ${listaGeneros(pre, d.id)}
-        <p class="ayuda-mas"><a href="${pre}${FIESTAS}/">🎄 Para jugar en las fiestas</a></p>
+        <p class="ayuda-mas"><a href="${pre}${FIESTAS}/">🎄 Para jugar en las fiestas</a> ·
+          <a href="${pre}${PEDIDOS}/">🎁 Una partida a medida</a></p>
       </aside>
     </div>
 
@@ -321,6 +324,7 @@ ${barra(pre)}
           <button type="button" class="btn ghost big" onclick="shareGame('${HUB}')">📲 Pasáselo al grupo</button>
         </div>
         <p class="ayuda-mas"><a href="${pre}${FIESTAS}/">🎄 Para jugar en las fiestas</a> ·
+          <a href="${pre}${PEDIDOS}/">🎁 Una partida a medida</a> ·
           <a href="${pre}como-se-juega/">Reglas y preguntas frecuentes</a></p>
       </aside>
     </div>
@@ -396,6 +400,7 @@ ${COMBOS.map(c=> `            <a class="tarjeta" href="${alJuego(pre, c.generos)
           <a class="btn mag big" href="${pre}">▶ ¡A jugar!</a>
           <button type="button" class="btn ghost big" onclick="shareGame('${FIESTAS}')">📲 Pasáselo al grupo de la familia</button>
         </div>
+        <p class="ayuda-mas">¿Es un cumpleaños o un evento? <a href="${pre}${PEDIDOS}/">Te armo una partida a medida</a>.</p>
         <h2 class="bloque-t lista-t"><span aria-hidden="true">🥗</span> Todos los géneros</h2>
         ${listaGeneros(pre, null)}
       </aside>
@@ -404,11 +409,114 @@ ${COMBOS.map(c=> `            <a class="tarjeta" href="${alJuego(pre, c.generos)
 ${pie()}`;
 }
 
+// Pedidos de partidas a medida: qué se arma y un formulario (Netlify Forms, como
+// los comentarios). Se paga el armado y la ayuda, nunca escuchar las canciones:
+// el juego y armar una lista propia siguen siendo gratis, y la página lo dice.
+function paginaPedidos(){
+  const pre = "../";
+  const ruta = `${PEDIDOS}/`;
+  const titulo = "Juego de canciones personalizado para cumpleaños, casamientos y empresas · En una nota";
+  const descripcion = "Una partida de En una nota a medida para tu cumpleaños, casamiento o evento de empresa: elijo con vos las canciones y te ayudo a dejar todo listo. Contame qué festejan.";
+  const preguntas = [
+    ["¿Cuánto sale?", "Depende de cuántas canciones quieras y de cuánta ayuda necesites. Contame qué festejan y te paso el precio antes de armar nada. Preguntar no te compromete."],
+    ["¿Con cuánta anticipación lo pido?", "Si podés, una semana antes, así llegás a probarla con tiempo. Si es para antes, escribime igual y te digo si llego."],
+    ["¿Qué hace falta para jugar?", "Un celular, una compu o una tele con internet y un parlante. No hay que instalar nada."],
+    ["¿Puedo armarla yo gratis?", "Sí. En Mis canciones cargás tu lista con links de YouTube y la compartís, sin pagar. Esto es para el que prefiere recibirla lista."],
+  ];
+  const jsonld = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: preguntas.map(([name, text])=> ({ "@type": "Question", name, acceptedAnswer: { "@type": "Answer", text } })),
+  };
+  return `${cabeza({ titulo, descripcion, ruta, ogTitulo: "Una partida a medida para tu fiesta · En una nota", jsonld })}
+<body>
+${barra(pre)}
+
+  <main class="wrap app">
+    <div class="hdr">
+      <a class="back" href="${pre}" onclick="return volverAtras()" aria-label="Volver">‹</a>
+      <h1 class="hdr-t"><small>Cumpleaños, casamientos y empresas</small>Una partida a medida</h1>
+    </div>
+
+    <div class="ayuda ayuda-pedido">
+      <div class="ayuda-main">
+        <p class="ayuda-intro">Las canciones del que cumple, las del viaje de egresados, las que bailaron los novios.
+          Contame qué festejan y <b>te armo la partida con esas canciones</b>, lista para jugar.</p>
+        <a class="btn mag big pedido-ir" href="#pedido">Pedir mi partida</a>
+
+        <ul class="resumen">
+          <li><span aria-hidden="true">🎵</span><b>La lista, a tu gusto</b>Elegimos juntos las canciones según la gente y el festejo.</li>
+          <li><span aria-hidden="true">📲</span><b>Te llega por link</b>Con el nombre de tu festejo. Lo abrís y las canciones ya están.</li>
+          <li><span aria-hidden="true">🙋</span><b>Te ayudo a prepararla</b>Los equipos, la tele y los celulares como pulsadores.</li>
+        </ul>
+
+        <section class="bloque" aria-labelledby="t-como">
+          <h2 class="bloque-t" id="t-como"><span aria-hidden="true">📝</span> Cómo es</h2>
+          <ol class="reglas">
+            <li><b>Me contás</b>Completás el formulario con lo que ya sepas.</li>
+            <li><b>Te respondo</b>Te escribo con las ideas y el precio. Ahí decidís.</li>
+            <li><b>La armo</b>Busco las canciones y las pruebo una por una.</li>
+            <li><b>La jugás</b>Te mando el link antes, para que la pruebes con tiempo.</li>
+          </ol>
+        </section>
+
+        <section class="bloque" aria-labelledby="t-preguntas">
+          <h2 class="bloque-t" id="t-preguntas"><span aria-hidden="true">💬</span> Preguntas</h2>
+          <div class="list">
+${preguntas.map(([q, a])=> `            <details class="list-det">
+              <summary class="list-row"><span>${esc(q)}</span><span class="ch" aria-hidden="true">›</span></summary>
+              <p class="faq-a">${esc(a)}</p>
+            </details>`).join("\n")}
+          </div>
+        </section>
+      </div>
+
+      <aside class="ayuda-side" id="pedido">
+        <div class="cta-card">
+          <h2 class="bloque-t">Contame qué festejan</h2>
+          <!-- Netlify Forms: el markup viaja en el HTML del deploy. Lo manda src/pedido.js -->
+          <form name="partidas-personalizadas" method="POST" data-netlify="true" netlify-honeypot="bot-field" class="pedido" id="pedido-form">
+            <input type="hidden" name="form-name" value="partidas-personalizadas" />
+            <p class="hp"><label>No completar: <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
+            <label>Tu nombre
+              <input type="text" name="nombre" maxlength="60" autocomplete="name" required /></label>
+            <label>Tu WhatsApp o tu mail
+              <input type="text" name="contacto" maxlength="120" required aria-describedby="pedido-nota" /></label>
+            <label>Qué festejan
+              <select name="evento" required>
+                <option value="">Elegí una opción</option>
+                <option>Cumpleaños</option>
+                <option>Casamiento</option>
+                <option>Fiesta de quince</option>
+                <option>Evento de empresa</option>
+                <option>Bar o noche de juegos</option>
+                <option>Otro</option>
+              </select></label>
+            <div class="pedido-dos">
+              <label><span>Fecha <small>(opcional)</small></span>
+                <input type="date" name="fecha" /></label>
+              <label><span>Cuántos son <small>(opcional)</small></span>
+                <input type="number" name="personas" min="2" max="5000" inputmode="numeric" /></label>
+            </div>
+            <label><span>Qué te imaginás <small>(opcional)</small></span>
+              <textarea name="mensaje" rows="4" maxlength="2000" placeholder="Por ejemplo: cumple 40 de mi hermana, fanática de los 90"></textarea></label>
+            <button class="btn mag big" type="submit">Pedir mi partida</button>
+            <p class="pedido-nota" id="pedido-nota">Uso tu contacto solo para responderte. <a href="${pre}privacidad/">Privacidad</a></p>
+          </form>
+          <p class="feedback-state" id="pedido-estado" role="status"></p>
+        </div>
+      </aside>
+    </div>
+
+${pie("pedido")}`;
+}
+
 // { "ruta/index.html": html }
 export function paginas(){
   const out = {};
   out[`${HUB}/index.html`] = paginaHub();
   out[`${FIESTAS}/index.html`] = paginaFiestas();
+  out[`${PEDIDOS}/index.html`] = paginaPedidos();
   GENRES.forEach(g=>{
     if(!GEN[g.id]) throw new Error(`Falta el género "${g.id}" en scripts/paginas.mjs (GEN)`);
     out[`${HUB}/${GEN[g.id].slug}/index.html`] = paginaGenero(g);

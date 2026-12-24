@@ -16,8 +16,14 @@ test("los HTML del repo coinciden con lo que arma el script", ()=>{
   }
 });
 
-test("hay una página por género, más la general y la de las fiestas", ()=>{
-  assert.equal(Object.keys(todas).length, GENRES.length + 2);
+test("hay una página por género, más la general, la de las fiestas y la de pedidos", ()=>{
+  assert.equal(Object.keys(todas).length, GENRES.length + 3);
+});
+
+test("el formulario de pedidos lleva lo que Netlify necesita para recibirlo", ()=>{
+  const html = todas["partidas-personalizadas/index.html"];
+  const nombre = html.match(/<form name="([^"]+)"[^>]*data-netlify="true"/)[1];
+  assert.ok(html.includes(`name="form-name" value="${nombre}"`));
 });
 
 test("cada página está en el sitemap", ()=>{

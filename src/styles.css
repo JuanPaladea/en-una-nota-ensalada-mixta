@@ -233,7 +233,7 @@
      repetir, récord y cafecito a la derecha. */
   .inicio{display:flex;flex-direction:column;gap:12px}
   .inicio-main,.inicio-side{display:contents}
-  .modes{order:1} #retomar{order:2} #repetir{order:2} .pasos{order:2} #record-card{order:3} .accesos{order:4} .inicio-side .cafecito{order:5}
+  .modes{order:1} #retomar{order:2} #repetir{order:2} .pasos{order:2} #record-card{order:3} .accesos,.a-medida{order:4} .inicio-side .cafecito{order:5}
   .modes{margin-bottom:2px}
   .inicio-side > div:empty{display:none}
   /* Tarjetas: solo para lo que se toca (repetir la última, tu récord) */
@@ -305,11 +305,11 @@
   /* La primera vez que se ve el inicio, entra escalonado: el título, los dos
      modos y después el resto. Al volver de otra pantalla ya no (main.js saca
      la clase "estreno"). */
-  .estreno #s-inicio :where(.hola,.mode,.pasos,.accesos,#repetir,#record-card,.cafecito){animation:sube .5s var(--ease-out) backwards}
+  .estreno #s-inicio :where(.hola,.mode,.pasos,.accesos,.a-medida,#repetir,#record-card,.cafecito){animation:sube .5s var(--ease-out) backwards}
   .estreno #s-inicio .mode-grupo{animation-delay:.06s}
   .estreno #s-inicio .mode-solo{animation-delay:.12s}
   .estreno #s-inicio :is(.pasos,#repetir,#record-card){animation-delay:.2s}
-  .estreno #s-inicio .accesos{animation-delay:.26s}
+  .estreno #s-inicio :is(.accesos,.a-medida){animation-delay:.26s}
   .estreno #s-inicio .cafecito{animation-delay:.32s}
   @media (min-width:960px){
     /* el título va de lado a lado y las dos columnas arrancan a la misma altura */
@@ -949,6 +949,26 @@
   .combos{display:grid;gap:8px}
   a.tarjeta{text-decoration:none}
   a.tarjeta:hover{border-color:#6a49a3}
+  /* Partidas personalizadas: el formulario, y cómo entra la página */
+  .pedido{display:grid;gap:14px}
+  .pedido[hidden]{display:none}
+  .pedido label{display:grid;gap:5px;font-weight:800;font-size:14.5px;min-width:0}
+  .pedido label small{color:var(--muted);font-weight:700}
+  .pedido :is(input,select,textarea){width:100%;box-sizing:border-box;background:var(--ink);border:2px solid var(--line);color:var(--paper);
+    border-radius:12px;padding:12px;font-family:inherit;font-weight:600;font-size:16px;min-width:0;min-height:48px;color-scheme:dark}
+  .pedido textarea{resize:vertical;min-height:96px;display:block}
+  .pedido select:focus{outline:none;border-color:var(--magenta)}
+  .pedido label > :is(input,select,textarea){align-self:end}
+  .pedido-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .pedido-dos label{align-content:space-between}
+  .btn.pedido-ir{margin:0 0 22px}
+  #pedido{scroll-margin-top:76px}
+  @media (min-width:960px){ .btn.pedido-ir{display:none} }
+  .pedido-nota{margin:0;color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
+  .ayuda-pedido :is(.resumen li,.cta-card){animation:sube .5s var(--ease-out) backwards}
+  .ayuda-pedido .resumen li:nth-child(2){animation-delay:.06s}
+  .ayuda-pedido .resumen li:nth-child(3){animation-delay:.12s}
+  @media (prefers-reduced-motion:reduce){ .ayuda-pedido :is(.resumen li,.cta-card){animation:none} }
   .priv,.priv-col{display:grid;gap:16px}
   .priv .bloque{margin:0}
   .cta-fila{margin-top:22px}

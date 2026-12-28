@@ -8,8 +8,7 @@
 // cuida el ranking (que el video sea del catálogo, que el título sea el suyo…)
 // está en la base; acá solo se validan los formatos y se pone la identidad.
 //
-// Es la misma en los dos hostings: en Vercel entra por api/index.mjs y en
-// Netlify por netlify/functions/api.mjs.
+// En Vercel entra por api/index.mjs.
 //
 // Variables de entorno (se cargan en el panel del hosting):
 //   DATABASE_URL     la conexión de Neon
@@ -41,9 +40,9 @@ const TOPE_HORA = { reportes: 300, listas: 200, salas: 500, mensajes: 60 };
 const MAX_LISTA = 150;                     // canciones de una lista compartida
 // Lo que mira el que maneja una sala: la función espera hasta 8 segundos a que
 // alguien pulse, mirando la base cada 300 ms, en vez de que el navegador
-// pregunte dos veces por segundo. Netlify corta una función a los 10 segundos:
-// 8 deja margen para la última consulta. Cada pedido cuenta contra el límite
-// mensual de funciones, así que cuanto más larga la espera, menos pedidos.
+// pregunte dos veces por segundo. Vercel corta la función a los 15 (maxDuration en
+// vercel.json): 8 deja margen para la última consulta. Cada pedido suma al
+// consumo del hosting, así que cuanto más larga la espera, menos pedidos.
 const SALA_ESPERA_MS = 8000;
 const SALA_PAUSA_MS = 300;
 
@@ -61,17 +60,12 @@ const json = (datos, status = 200, extra = [])=>{
 // Una respuesta que es la misma para todos los que no tienen sesión: la CDN de
 // hosting la guarda `seg` segundos y la da sin ejecutar la función (ni ir a la
 // base). El navegador no la guarda. Cada deploy la borra.
-//   · Netlify: Netlify-Vary separa por los parámetros (los ignora si no se le
-//     dice: el ranking semanal salía igual al histórico) y por la cookie de
-//     sesión: el que tiene cuenta no recibe la copia de un visitante.
-//   · Vercel: separa sola por los parámetros, pero no puede separar por cookie.
-//     Por eso el navegador con sesión agrega ?yo=1 donde la respuesta cambia
-//     según quién la pide (ver conSesion), y eso no se guarda nunca.
+// Separa las copias por los parámetros, pero no puede separar por cookie: por
+// eso el navegador con sesión agrega ?yo=1 donde la respuesta cambia según
+// quién la pide (ver conSesion), y eso no se guarda nunca.
 const publico = (datos, seg)=> new Response(JSON.stringify(datos), { headers: {
   "Content-Type": "application/json",
   "Cache-Control": "public, max-age=0, must-revalidate",
-  "Netlify-CDN-Cache-Control": `public, durable, s-maxage=${seg}`,
-  "Netlify-Vary": "query,cookie=" + COOKIE_SESION,
   "Vercel-CDN-Cache-Control": `public, s-maxage=${seg}`,
 }});
 const conSesion = (url)=> url.searchParams.has("yo");
@@ -428,8 +422,8 @@ const RUTAS = {
     return json(res.every(f=> f[0].r === true));
   },
   // Varios pasos de la partida en un solo pedido, en orden y juntos: el
-  // navegador los junta y los manda de a varios (cada pedido cuenta contra el
-  // límite de funciones de Netlify). Cada paso es { video, resolver } como en
+  // navegador los junta y los manda de a varios (cada pedido suma al
+  // consumo del hosting). Cada paso es { video, resolver } como en
   // /solo/paso. La base no mira cuánto tardó cada canción sino la partida entera
   // (ver solo_terminar), así que mandarlos juntos no le saca ningún control.
   // reintento: si el pedido anterior ya se había aplicado entero, no se repite.

@@ -5,7 +5,7 @@ Suena una canción **tapada** (nadie sabe cuál es), en algún momento se **cort
 el equipo que grita **"¡YO!"** primero tiene que seguir cantando **la que sigue**.
 Después se **revela** la canción y el grupo decide si la pegó.
 
-> Demo en vivo: <https://en-una-nota-ensalada-mixta.netlify.app>
+> Demo en vivo: <https://enunanota.com.ar>
 
 ## ✨ Características
 
@@ -212,7 +212,6 @@ ranking descartaría.
 ├── servidor/
 │   └── api.mjs          # /api: verifica el token de Google, lleva la sesión y habla con la base
 ├── api/index.mjs        # la entrada de /api en Vercel
-├── netlify/functions/api.mjs # la entrada de /api en Netlify
 ├── db/
 │   ├── esquema.sql      # tablas y funciones de la base (Postgres en Neon)
 │   └── catalogo_solo.sql # catálogo contra el que la base verifica las partidas (generado)
@@ -223,14 +222,13 @@ ranking descartaría.
 │   └── reportes.mjs     # lista las canciones reportadas desde la partida (npm run reportes)
 ├── tests/               # pruebas con node --test (npm test)
 ├── vite.config.js
-├── vercel.json          # build, rutas, región y cabeceras en Vercel
-└── netlify.toml         # lo mismo en Netlify
+└── vercel.json          # build, rutas, región y cabeceras en Vercel
 ```
 
 ## 👤 Cuentas y ranking
 
 La base es Postgres en [Neon](https://neon.tech) y la API es una sola función
-(`servidor/api.mjs`, en `/api/*`), que corre igual en Vercel y en Netlify. El navegador nunca ve la clave de la base: la página
+(`servidor/api.mjs`, en `/api/*`), que corre en Vercel. El navegador nunca ve la clave de la base: la página
 le manda a la función el token de Google, la función lo verifica, abre la sesión con una cookie
 (`HttpOnly`, 30 días) y llama a las funciones SQL de `db/esquema.sql`, que son las que cuidan el
 ranking.
@@ -244,20 +242,19 @@ ranking.
    npm run catalogo:subir
    ```
 
-3. En el hosting (Vercel: Settings → Environment Variables) cargar las mismas `DATABASE_URL` y
+3. En Vercel (Settings → Environment Variables) cargar las mismas `DATABASE_URL` y
    `SESSION_SECRET`. Si `SESSION_SECRET` cambia, todos tienen que volver a entrar.
 4. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials), en el **ID de
    cliente OAuth** (aplicación web):
    - **Orígenes autorizados de JavaScript** (los pide el botón de Google, que entra sin salir de la
      página): `https://enunanota.com.ar`, `https://www.enunanota.com.ar`,
-     `https://en-una-nota-ensalada-mixta.netlify.app`, `http://localhost` y `http://localhost:8888`.
+     `http://localhost` y `http://localhost:8888`.
    - **URI de redireccionamiento autorizados** (la redirección que queda de respaldo si el botón no
-     carga): `https://enunanota.com.ar/api/auth/google-vuelta` y las mismas para `www.` y
-     `netlify.app`.
+     carga): `https://enunanota.com.ar/api/auth/google-vuelta` y la misma para `www.`
 
    El ID de cliente es público y está en `src/cuenta.js` y en la función (`GOOGLE_CLIENT_ID`).
 
-Para probarlo en local hace falta correr la función: `npx netlify dev` (con `npm run dev` solo,
+Para probarlo en local hace falta correr la función: `npx vercel dev --listen 8888` (con `npm run dev` solo,
 las cuentas y el ranking no responden; el juego anda igual).
 
 **Al actualizar el sitio con cambios en `db/esquema.sql`**: primero la base y después el deploy. El
@@ -285,9 +282,8 @@ viendo:
 update public.usuarios set oculto = true where nombre = 'El nombre';
 ```
 
-La función de `/api` tiene además un límite de 120 pedidos por minuto por IP; pasado eso el hosting
-responde 429 sin ejecutarla. En Netlify es `rateLimit` en `netlify/functions/api.mjs`; en Vercel, una
-regla del Firewall del proyecto (no está en el código).
+La función de `/api` tiene además un límite de 120 pedidos por minuto por IP; pasado eso Vercel
+responde 429 sin ejecutarla. Es una regla del Firewall del proyecto (no está en el código).
 
 ## 📊 Medición (Google Analytics 4)
 
@@ -361,8 +357,8 @@ Administrar → Definiciones personalizadas: como **dimensión de evento** `modo
 
 ## 🌐 Deploy
 
-El mismo código anda en Vercel (`vercel.json`) y en Netlify (`netlify.toml`): corren las pruebas y
-`npm run build`, y publican `dist/`. En Vercel, además de las variables de entorno, hay que crear a mano la
+El sitio está en Vercel (`vercel.json`): cada push a `main` corre las pruebas y `npm run build`, y
+publica `dist/`. Además de las variables de entorno, hay que crear a mano la
 regla del Firewall: `/api/*`, 120 pedidos cada 60 segundos por IP, respuesta 429.
 
 Los comentarios y los pedidos se guardan en la tabla `mensajes`. Para que además lleguen por mail hacen

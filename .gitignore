@@ -6,7 +6,6 @@ dist/
 .vite/
 
 # hosting
-.netlify/
 .vercel/
 
 # configuración local del editor / agente

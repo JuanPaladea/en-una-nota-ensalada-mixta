@@ -15,10 +15,7 @@ async function pedir(t, ahora, dia){
   const r = await api(new Request("https://ejemplo.test/api/desafio"));
   assert.equal(r.status, 200);
   assert.equal((await r.json()).dia, dia);
-  // Las dos CDN lo guardan el mismo tiempo
-  const seg = (h)=> (r.headers.get(h) || "").match(/s-maxage=\d+$/)?.[0] || null;
-  assert.equal(seg("Vercel-CDN-Cache-Control"), seg("Netlify-CDN-Cache-Control"));
-  return seg("Netlify-CDN-Cache-Control");
+  return (r.headers.get("Vercel-CDN-Cache-Control") || "").match(/s-maxage=\d+$/)?.[0] || null;
 }
 
 test("el desafío queda en la CDN hasta la medianoche de la Argentina", async (t)=>{

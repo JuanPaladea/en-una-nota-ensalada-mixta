@@ -521,7 +521,7 @@ let enCurso = null;   // { canciones, id, valida, propias, cola, resolvio, pend 
 //
 // Tampoco se manda un pedido por canción: los pasos se juntan en p.pend y viajan
 // de a PASOS_POR_PEDIDO, y lo que queda sale al terminar la partida. Cada pedido
-// cuenta contra el límite de funciones de Netlify, y la base controla el tiempo
+// suma al consumo del hosting, y la base controla el tiempo
 // sobre la partida entera (solo_terminar), no canción por canción.
 const PASOS_POR_PEDIDO = 6;
 function paso(p, datos){

@@ -669,6 +669,30 @@ begin
   return found;
 end $$;
 
+-- Cómo está la ronda para el que maneja la partida: { abierta, primero }, o null
+-- si la sala no existe. Con p_espera_ms no contesta hasta que pulse alguien, se
+-- cierre la ronda o pase ese tiempo. La espera va acá y no en la API porque cada
+-- consulta le cuesta CPU a la función: así es una sola en vez de unas 27.
+-- Tiene que ser volatile (lo es por defecto): así cada vuelta ve lo que otros
+-- guardaron mientras tanto.
+create or replace function public.sala_estado(p_codigo text, p_clave uuid, p_espera_ms int default 0) returns jsonb
+language plpgsql volatile set search_path = '' as $$
+declare
+  v_hasta timestamptz := clock_timestamp() + least(greatest(coalesce(p_espera_ms, 0), 0), 10000) * interval '1 millisecond';
+  v_abierta boolean;
+  v_primero smallint;
+begin
+  loop
+    select s.abierta, s.primero into v_abierta, v_primero
+      from public.salas s where s.codigo = p_codigo and s.clave = p_clave;
+    if not found then return null; end if;
+    if not v_abierta or v_primero is not null or clock_timestamp() + interval '300 milliseconds' >= v_hasta then
+      return jsonb_build_object('abierta', v_abierta, 'primero', v_primero);
+    end if;
+    perform pg_sleep(0.3);
+  end loop;
+end $$;
+
 -- Un equipo tocó "¡YO!". Gana el primero que llega a la base. Devuelve
 -- { estado, primero, equipos }: estado es 'primero' (ganó), 'tarde' (ya había
 -- pulsado otro, aunque ya se haya cerrado), 'cerrada' (no hay canción

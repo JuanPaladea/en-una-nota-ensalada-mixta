@@ -38,13 +38,11 @@ const MOTIVOS = ["no_suena", "otra_cancion", "version", "empieza_mal", "otro"]; 
 // por hora entre todos: frena a un script, no a la gente.
 const TOPE_HORA = { reportes: 300, listas: 200, salas: 500, mensajes: 60 };
 const MAX_LISTA = 150;                     // canciones de una lista compartida
-// Lo que mira el que maneja una sala: la función espera hasta 8 segundos a que
-// alguien pulse, mirando la base cada 300 ms, en vez de que el navegador
-// pregunte dos veces por segundo. Vercel corta la función a los 15 (maxDuration en
-// vercel.json): 8 deja margen para la última consulta. Cada pedido suma al
-// consumo del hosting, así que cuanto más larga la espera, menos pedidos.
+// Lo que mira el que maneja una sala: el pedido queda esperando hasta 8 segundos
+// a que alguien pulse. Espera la base (public.sala_estado), en una sola consulta:
+// mientras tanto la función no gasta CPU. Vercel la corta a los 15 (maxDuration
+// en vercel.json) y el navegador a los 12 (src/api.js).
 const SALA_ESPERA_MS = 8000;
-const SALA_PAUSA_MS = 300;
 
 let _sql = null;
 const sql = ()=> _sql || (_sql = neon(process.env.DATABASE_URL));
@@ -69,7 +67,6 @@ const publico = (datos, seg)=> new Response(JSON.stringify(datos), { headers: {
   "Vercel-CDN-Cache-Control": `public, s-maxage=${seg}`,
 }});
 const conSesion = (url)=> url.searchParams.has("yo");
-const espera = (ms)=> new Promise(ok=> setTimeout(ok, ms));
 // Segundos que faltan para la medianoche de la Argentina (UTC−3, sin horario
 // de verano), cuando cambia el desafío del día.
 const hastaMedianoche = ()=> 86400 - Math.floor(Date.now() / 1000 - 3 * 3600) % 86400;
@@ -670,13 +667,8 @@ const RUTAS = {
   "POST /sala/estado": async ({ req })=>{
     const { codigo, clave, esperar } = await cuerpo(req);
     if(!CODIGO_SALA.test(codigo) || !UUID.test(clave)) return json(null);
-    const hasta = Date.now() + (esperar === true ? SALA_ESPERA_MS : 0);
-    for(;;){
-      const f = await sql()`select abierta, primero from public.salas where codigo = ${codigo} and clave = ${clave}::uuid`;
-      const e = f.length ? f[0] : null;
-      if(!e || !e.abierta || Number.isInteger(e.primero) || Date.now() + SALA_PAUSA_MS >= hasta) return json(e);
-      await espera(SALA_PAUSA_MS);
-    }
+    const f = await sql()`select public.sala_estado(${codigo}::text, ${clave}::uuid, ${esperar === true ? SALA_ESPERA_MS : 0}::int) as r`;
+    return json(f[0].r);
   },
   // Para el celular que se suma: los equipos de la sala (null si no existe).
   "GET /sala": async ({ url })=>{

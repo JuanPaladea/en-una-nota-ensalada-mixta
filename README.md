@@ -141,13 +141,13 @@ Después se **revela** la canción y el grupo decide si la pegó.
   imagen de OpenGraph en **PNG** (WhatsApp y Facebook no muestran previews en SVG) y
   `manifest.webmanifest` para instalarla desde el celular.
 - **Partidas personalizadas** (`/partidas-personalizadas/`): explica el servicio (armar la lista de un festejo y
-  ayudar a prepararla) y tiene un formulario de pedido que llega por Netlify Forms (formulario
+  ayudar a prepararla) y tiene un formulario de pedido que va a `/api/mensaje` (formulario
   `partidas-personalizadas`). Se cobra el armado, nunca escuchar las canciones. La arma `scripts/paginas.mjs` y
   el envío es `src/pedido.js`. Se entrega con lo que ya hay: Mis canciones → Compartir esta lista por link
   (hasta 150 canciones).
-- **Comentarios**: formulario en Mi cuenta → Ayuda (comentario + nombre y mail opcionales) que llega por
-  **Netlify Forms** al mail configurado. Se manda sin recargar la página; si el envío falla
-  (por ejemplo con `npm run dev`, donde no hay Netlify) ofrece mandar el mismo texto por mail.
+- **Comentarios**: formulario en Mi cuenta → Ayuda (comentario + nombre y mail opcionales) que va a
+  `/api/mensaje`: queda en la base (`mensajes`) y avisa por mail. Se manda sin recargar la página; si el
+  envío falla (por ejemplo con `npm run dev`, donde no hay `/api`) lo escrito queda para probar de nuevo.
 - Responsive (pensado también para celular).
 
 ## 🚀 Desarrollo
@@ -209,8 +209,10 @@ ranking descartaría.
 │   ├── utils.js         # helpers puros (localStorage, escape, parseo de links)
 │   ├── idb.js           # persistencia de audios en IndexedDB
 │   └── styles.css       # estilos
-├── netlify/functions/
+├── servidor/
 │   └── api.mjs          # /api: verifica el token de Google, lleva la sesión y habla con la base
+├── api/index.mjs        # la entrada de /api en Vercel
+├── netlify/functions/api.mjs # la entrada de /api en Netlify
 ├── db/
 │   ├── esquema.sql      # tablas y funciones de la base (Postgres en Neon)
 │   └── catalogo_solo.sql # catálogo contra el que la base verifica las partidas (generado)
@@ -221,13 +223,14 @@ ranking descartaría.
 │   └── reportes.mjs     # lista las canciones reportadas desde la partida (npm run reportes)
 ├── tests/               # pruebas con node --test (npm test)
 ├── vite.config.js
-└── netlify.toml         # build de Netlify (npm run build → dist/) y cabeceras
+├── vercel.json          # build, rutas, región y cabeceras en Vercel
+└── netlify.toml         # lo mismo en Netlify
 ```
 
 ## 👤 Cuentas y ranking
 
-La base es Postgres en [Neon](https://neon.tech) y la API es una Netlify Function
-(`netlify/functions/api.mjs`, en `/api/*`). El navegador nunca ve la clave de la base: la página
+La base es Postgres en [Neon](https://neon.tech) y la API es una sola función
+(`servidor/api.mjs`, en `/api/*`), que corre igual en Vercel y en Netlify. El navegador nunca ve la clave de la base: la página
 le manda a la función el token de Google, la función lo verifica, abre la sesión con una cookie
 (`HttpOnly`, 30 días) y llama a las funciones SQL de `db/esquema.sql`, que son las que cuidan el
 ranking.
@@ -241,8 +244,8 @@ ranking.
    npm run catalogo:subir
    ```
 
-3. En Netlify (Site configuration → Environment variables) cargar las mismas `DATABASE_URL` y
-   `SESSION_SECRET`.
+3. En el hosting (Vercel: Settings → Environment Variables) cargar las mismas `DATABASE_URL` y
+   `SESSION_SECRET`. Si `SESSION_SECRET` cambia, todos tienen que volver a entrar.
 4. En [Google Cloud Console](https://console.cloud.google.com/apis/credentials), en el **ID de
    cliente OAuth** (aplicación web):
    - **Orígenes autorizados de JavaScript** (los pide el botón de Google, que entra sin salir de la
@@ -268,7 +271,7 @@ npm run catalogo:subir
 
 En la misma base viven, además de las cuentas y las partidas, el desafío de cada día (`desafios`), los
 duelos, las ligas, los reportes, las listas compartidas y las salas de pulsadores. Lo que se puede
-escribir sin cuenta (reportes, listas, salas) tiene un tope por hora en `netlify/functions/api.mjs`.
+escribir sin cuenta (reportes, listas, salas) tiene un tope por hora en `servidor/api.mjs`.
 
 **Al agregar o cambiar canciones en `src/data.js`**: correr `npm run catalogo` y después
 `npm run catalogo:subir`. Si no, las partidas en las que suene una canción nueva se descartan del
@@ -282,8 +285,9 @@ viendo:
 update public.usuarios set oculto = true where nombre = 'El nombre';
 ```
 
-La función de `/api` tiene además un límite de 120 pedidos por minuto por IP (`rateLimit` en
-`api.mjs`); pasado eso Netlify responde 429 sin ejecutarla.
+La función de `/api` tiene además un límite de 120 pedidos por minuto por IP; pasado eso el hosting
+responde 429 sin ejecutarla. En Netlify es `rateLimit` en `netlify/functions/api.mjs`; en Vercel, una
+regla del Firewall del proyecto (no está en el código).
 
 ## 📊 Medición (Google Analytics 4)
 
@@ -357,12 +361,13 @@ Administrar → Definiciones personalizadas: como **dimensión de evento** `modo
 
 ## 🌐 Deploy
 
-Configurado para Netlify: `netlify.toml` corre `npm run build` y publica `dist/`.
-Sirve como cualquier sitio estático (también en GitHub Pages, Vercel, etc.).
+El mismo código anda en Vercel (`vercel.json`) y en Netlify (`netlify.toml`): corren las pruebas y
+`npm run build`, y publican `dist/`. En Vercel, además de las variables de entorno, hay que crear a mano la
+regla del Firewall: `/api/*`, 120 pedidos cada 60 segundos por IP, respuesta 429.
 
-Los comentarios usan **Netlify Forms**: Netlify detecta el `<form data-netlify="true">` en
-el HTML publicado. Para que lleguen al mail hay que activarlo una sola vez en el panel:
-**Forms → Notifications → Email notification** apuntando a la casilla que corresponda.
+Los comentarios y los pedidos se guardan en la tabla `mensajes`. Para que además lleguen por mail hacen
+falta `RESEND_API_KEY` (de [Resend](https://resend.com)) y `AVISOS_PARA` (la casilla). Sin un dominio
+verificado, Resend solo manda a la casilla de la propia cuenta; con uno, el remitente va en `AVISOS_DE`.
 
 ## 📝 Notas
 

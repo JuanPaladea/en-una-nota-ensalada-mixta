@@ -145,7 +145,8 @@ export function tarjetaDesafioHtml(d, racha, conCuenta){
 // { id, canciones, modo, videos, inicios, resultados:[{ nombre, puntos, segundos, es_mio }] } o null
 export function traerDuelo(id){
   const mio = dueloLocal(id);
-  return apiSuave("/duelo?id=" + encodeURIComponent(id) + (mio && mio.partida ? "&partida=" + mio.partida : ""));
+  return apiSuave("/duelo?id=" + encodeURIComponent(id) + (mio && mio.partida ? "&partida=" + mio.partida : "")
+    + (conCuenta() ? "&yo=1" : ""));   // con cuenta la tabla marca la fila propia: no sirve la copia de la CDN
 }
 // Arma el duelo con la partida recién jugada. Devuelve el id o null.
 export async function crearDuelo(partida, inicios, nombre){

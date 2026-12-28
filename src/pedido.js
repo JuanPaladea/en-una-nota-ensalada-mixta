@@ -1,9 +1,10 @@
 // Partidas personalizadas (/partidas-personalizadas/, la arma scripts/paginas.mjs):
-// manda el pedido por Netlify Forms sin salir de la página. Sin JavaScript el
+// manda el pedido a /api/mensaje sin salir de la página. Sin JavaScript el
 // formulario se manda igual, a la manera de siempre.
 import "./como-se-juega.js";
 import { track } from "./analytics.js";
 import { entrar } from "./motion.js";
+import { api } from "./api.js";
 
 const form = document.getElementById("pedido-form");
 const estado = document.getElementById("pedido-estado");
@@ -40,12 +41,7 @@ if(form){
     btn.disabled = true;
     decir("Enviando…");
     try{
-      const r = await fetch("/", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams(datos).toString(),
-      });
-      if(!r.ok) throw new Error("HTTP " + r.status);
+      await api("/mensaje", Object.fromEntries(datos));
       // A Analytics va qué festejan, nunca el nombre ni el contacto
       track("pedido", { accion: "enviado", evento: datos.get("evento") });
       form.hidden = true;

@@ -3,7 +3,7 @@
 --
 -- Se puede volver a ejecutar sin romper nada: `npm run db -- db/esquema.sql`.
 -- Después de ejecutarlo hay que subir el catálogo (`npm run catalogo:subir`).
--- A la base solo entra la función de netlify/functions/api.mjs, con un único
+-- A la base solo entra la función de servidor/api.mjs, con un único
 -- usuario de la base: no hay reglas por fila ni permisos por rol. Quién es
 -- quién lo decide la función (cookie de sesión) y se lo pasa a estas funciones
 -- en p_usuario.
@@ -233,6 +233,21 @@ create table if not exists public.listas (
   creada     timestamptz not null default now()
 );
 create index if not exists listas_creada on public.listas (creada);
+
+-- ===================== MENSAJES =====================
+-- Los comentarios y los pedidos de partidas personalizadas. Llegan también por
+-- mail; acá quedan todos, aunque el mail falle. contacto: el mail o WhatsApp
+-- que dejaron · detalle: evento, fecha y personas de un pedido.
+create table if not exists public.mensajes (
+  id          bigint generated always as identity primary key,
+  formulario  text not null check (formulario in ('comentarios', 'partidas-personalizadas')),
+  nombre      text not null default '',
+  contacto    text not null default '',
+  mensaje     text not null default '',
+  detalle     jsonb not null default '{}',
+  creado      timestamptz not null default now()
+);
+create index if not exists mensajes_creado on public.mensajes (creado);
 
 -- ===================== SALAS (PULSADORES) =====================
 -- Con amigos: cada equipo toca "¡YO!" en su celular y la base dice quién llegó

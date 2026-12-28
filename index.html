@@ -381,15 +381,14 @@
               <a class="list-row" href="juego-para-fiestas/"><span>Para las fiestas<small>Qué géneros mezclar según quién juega</small></span><span class="ch" aria-hidden="true">›</span></a>
               <a class="list-row" href="partidas-personalizadas/"><span>Partidas a medida<small>Para cumpleaños, casamientos y empresas</small></span><span class="ch" aria-hidden="true">›</span></a>
               <!-- ===================== COMENTARIOS =====================
-                   Netlify Forms: el markup viaja en el HTML del deploy y Netlify se
-                   encarga de recibirlo. Se manda por fetch para no salir de la página.
+                   Lo recibe /api/mensaje. Se manda por fetch para no salir de la página.
                    Para pedir una partida a medida hay otro formulario, en
                    /partidas-personalizadas/. La privacidad (borrar la cuenta)
                    enlaza acá con ../#comentarios. -->
               <details class="list-det" id="comentarios">
                 <summary class="list-row"><span>Dejame un comentario<small>¿Falta una canción? ¿Se rompió algo? Lo leo yo.</small></span><span class="ch" aria-hidden="true">›</span></summary>
                 <div class="feedback">
-                  <form name="comentarios" method="POST" data-netlify="true" netlify-honeypot="bot-field"
+                  <form name="comentarios" method="POST" action="/api/mensaje"
                         onsubmit="sendFeedback(event)">
                     <input type="hidden" name="form-name" value="comentarios" />
                     <p class="hp"><label>No completar: <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>

@@ -10,7 +10,7 @@ import { nombreGenero, favoritosHtml } from "./favoritos.js";
 import { iniciarCuentas, rankingFinal, soloEmpezar, soloSono, soloResolvio, verRanking, usuarioActual, miPuesto, renderMiCuenta, cuentasActivas, partidaLista, RANKING_CANCIONES } from "./cuenta.js";
 import { armarCatalogo, armarArtistas, buscarTitulos, esLaCancion, esElArtista } from "./titulos.js";
 import "./extras.css";
-import { apiSuave } from "./api.js";
+import { api, apiSuave } from "./api.js";
 import { estadisticas, logrosNuevos, logroNuevoHtml } from "./logros.js";
 import { armarFija, traerDesafio, desafioEnMemoria, diaProvisional, desafioLocal, guardarDesafioLocal, rachaDesafio, tarjetaDesafioHtml, fechaCorta,
   traerDuelo, crearDuelo, anotarDuelo, dueloLocal, nombreParaDuelo, rivalDe, tablaDueloHtml, veredicto, LINK_DUELO } from "./fijas.js";
@@ -2746,9 +2746,9 @@ ${tira}
 
 /* ============================================================
    COMENTARIOS
-   El formulario lo recibe Netlify Forms (el markup está en index.html). Se
-   manda por fetch para no recargar la página ni sacar a nadie del juego; si la
-   respuesta falla — pasa al abrirlo con npm run dev, donde Netlify no existe —
+   El formulario (el markup está en index.html) va a /api/mensaje, que lo
+   guarda y me avisa por mail. Se manda por fetch para no recargar la página ni sacar a nadie del juego; si la
+   respuesta falla — pasa al abrirlo con npm run dev, donde /api no existe —
    el texto queda escrito para volver a intentar. No hay otro canal de contacto.
    ============================================================ */
 
@@ -2764,12 +2764,7 @@ async function sendFeedback(ev){
   state.textContent = "Enviando…";
   if(btn){ btn.disabled = true; }
   try{
-    const r = await fetch("/", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams(datos).toString(),
-    });
-    if(!r.ok) throw new Error("HTTP " + r.status);
+    await api("/mensaje", Object.fromEntries(datos));
     form.reset();
     state.className = "feedback-state ok";
     state.textContent = "¡Gracias! Tu comentario ya me llegó 💛";

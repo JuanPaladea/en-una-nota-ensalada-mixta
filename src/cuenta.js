@@ -6,7 +6,7 @@
 // con 40 en 20, así que hay una sola tabla —, que se mira por período: la
 // semana (desde el viernes), el mes (desde el 1) o de siempre.
 //
-// Todo pasa por /api (netlify/functions/api.mjs): verifica el token de Google,
+// Todo pasa por /api (servidor/api.mjs): verifica el token de Google,
 // lleva la sesión en una cookie y habla con la base (db/esquema.sql). Esta
 // página nunca ve la clave de la base.
 import { esc } from "./utils.js";
@@ -598,7 +598,7 @@ async function guardarPartida(p){
   return { puntos, mio };
 }
 async function miFilaDelRanking(canciones, per){
-  const data = await api(`/ranking?canciones=${canciones}&limite=1&periodo=${per}`);
+  const data = await api(`/ranking?canciones=${canciones}&limite=1&periodo=${per}&yo=1`);
   return (data || []).find(f=> f.es_mio) || null;
 }
 
@@ -788,7 +788,7 @@ export async function verRanking(_canciones, aviso, per, desde){
   yo.innerHTML = "";
   try{
     const data = await api(`/ranking?canciones=${rankingVisto}&limite=${LIMITE_RANKING}&periodo=${periodoVisto}`
-      + (generoVisto ? "&genero=" + generoVisto : "") + (ligaVista ? "&liga=" + ligaVista : ""));
+      + (generoVisto ? "&genero=" + generoVisto : "") + (ligaVista ? "&liga=" + ligaVista : "") + (haySesionGuardada() ? "&yo=1" : ""));
     if(turno !== turnoRanking) return;       // cambiaron de pestaña mientras cargaba
     renderYo(data);
     if(!data.length){

@@ -1,4 +1,4 @@
-// Una llamada a /api (netlify/functions/api.mjs). Sin cuerpo es un GET; con
+// Una llamada a /api (servidor/api.mjs). Sin cuerpo es un GET; con
 // cuerpo, un POST de JSON. Cualquier respuesta que no sea 2xx tira un error con
 // su .status; si no hubo respuesta (sin red, o pasaron los 12 segundos) el
 // error va sin .status. La usan las cuentas y todo lo que guarda algo fuera

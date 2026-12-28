@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "buildCommand": "npm test && npm run build",
+  "outputDirectory": "dist",
+  "regions": ["gru1"],
+  "functions": { "api/index.mjs": { "maxDuration": 15 } },
+  "redirects": [
+    { "source": "/:pagina(como-se-juega|privacidad|juego-para-fiestas|partidas-personalizadas|adivinar-canciones)", "destination": "/:pagina/", "permanent": true },
+    { "source": "/adivinar-canciones/:genero([a-z0-9-]+)", "destination": "/adivinar-canciones/:genero/", "permanent": true }
+  ],
+  "rewrites": [{ "source": "/api/(.*)", "destination": "/api" }],
+  "headers": [
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+    { "source": "/(.*)", "headers": [
+      { "key": "X-Frame-Options", "value": "DENY" },
+      { "key": "Content-Security-Policy", "value": "frame-ancestors 'none'" },
+      { "key": "X-Content-Type-Options", "value": "nosniff" },
+      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" }
+    ] }
+  ]
+}

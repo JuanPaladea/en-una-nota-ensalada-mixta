@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 // GET /api/desafio con la base simulada: cuánto lo guarda la CDN.
 process.env.DATABASE_URL = "postgresql://u:c@ejemplo.test/db";
-const { default: api } = await import("../netlify/functions/api.mjs");
+const { default: api } = await import("../servidor/api.mjs");
 
 async function pedir(t, ahora, dia){
   t.mock.timers.enable({ apis: ["Date"], now: new Date(ahora) });
@@ -15,7 +15,10 @@ async function pedir(t, ahora, dia){
   const r = await api(new Request("https://ejemplo.test/api/desafio"));
   assert.equal(r.status, 200);
   assert.equal((await r.json()).dia, dia);
-  return r.headers.get("Netlify-CDN-Cache-Control");
+  // Las dos CDN lo guardan el mismo tiempo
+  const seg = (h)=> (r.headers.get(h) || "").match(/s-maxage=\d+$/)?.[0] || null;
+  assert.equal(seg("Vercel-CDN-Cache-Control"), seg("Netlify-CDN-Cache-Control"));
+  return seg("Netlify-CDN-Cache-Control");
 }
 
 test("el desafío queda en la CDN hasta la medianoche de la Argentina", async (t)=>{

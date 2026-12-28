@@ -149,8 +149,8 @@
       <aside class="ayuda-side" id="pedido">
         <div class="cta-card">
           <h2 class="bloque-t">Contame qué festejan</h2>
-          <!-- Netlify Forms: el markup viaja en el HTML del deploy. Lo manda src/pedido.js -->
-          <form name="partidas-personalizadas" method="POST" data-netlify="true" netlify-honeypot="bot-field" class="pedido" id="pedido-form">
+          <!-- Lo manda src/pedido.js a /api/mensaje -->
+          <form name="partidas-personalizadas" method="POST" action="/api/mensaje" class="pedido" id="pedido-form">
             <input type="hidden" name="form-name" value="partidas-personalizadas" />
             <p class="hp"><label>No completar: <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
             <label>Tu nombre

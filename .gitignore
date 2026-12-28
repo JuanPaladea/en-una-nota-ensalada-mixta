@@ -5,8 +5,9 @@ node_modules/
 dist/
 .vite/
 
-# netlify
+# hosting
 .netlify/
+.vercel/
 
 # configuración local del editor / agente
 .claude/

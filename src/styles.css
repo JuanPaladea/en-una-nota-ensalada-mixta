@@ -887,7 +887,7 @@
   [hidden]{display:none!important}
   .footer-note{color:var(--muted);font-size:12px;text-align:center;margin-top:24px;line-height:1.6}
 
-  /* Comentarios (llegan por Netlify Forms) */
+  /* Comentarios (van a /api/mensaje) */
   .feedback{padding:4px 14px 16px}
   .feedback textarea{width:100%;background:var(--ink);border:2px solid var(--line);color:var(--paper);
     border-radius:12px;padding:12px;font:inherit;font-size:15px;resize:vertical;min-height:96px}

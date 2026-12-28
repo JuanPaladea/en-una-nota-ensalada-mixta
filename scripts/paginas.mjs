@@ -409,7 +409,7 @@ ${COMBOS.map(c=> `            <a class="tarjeta" href="${alJuego(pre, c.generos)
 ${pie()}`;
 }
 
-// Pedidos de partidas a medida: qué se arma y un formulario (Netlify Forms, como
+// Pedidos de partidas a medida: qué se arma y un formulario (va a /api/mensaje, como
 // los comentarios). Se paga el armado y la ayuda, nunca escuchar las canciones:
 // el juego y armar una lista propia siguen siendo gratis, y la página lo dice.
 function paginaPedidos(){
@@ -474,8 +474,8 @@ ${preguntas.map(([q, a])=> `            <details class="list-det">
       <aside class="ayuda-side" id="pedido">
         <div class="cta-card">
           <h2 class="bloque-t">Contame qué festejan</h2>
-          <!-- Netlify Forms: el markup viaja en el HTML del deploy. Lo manda src/pedido.js -->
-          <form name="partidas-personalizadas" method="POST" data-netlify="true" netlify-honeypot="bot-field" class="pedido" id="pedido-form">
+          <!-- Lo manda src/pedido.js a /api/mensaje -->
+          <form name="partidas-personalizadas" method="POST" action="/api/mensaje" class="pedido" id="pedido-form">
             <input type="hidden" name="form-name" value="partidas-personalizadas" />
             <p class="hp"><label>No completar: <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
             <label>Tu nombre

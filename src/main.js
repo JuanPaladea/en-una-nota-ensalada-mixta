@@ -251,7 +251,7 @@ function renderInicio(){
 }
 // La tarjeta del desafío del día. Sale enseguida con lo que ya se sabe (la
 // fecha y, si se jugó en este navegador, cómo fue) y se completa cuando
-// responde la base: cuántos lo jugaron y tu puesto. Sin base, no hay tarjeta.
+// responde la base: las canciones y, con cuenta, cómo te fue. Sin base, no hay tarjeta.
 let turnoDesafio = 0;
 async function renderDesafioCard(){
   const el = document.getElementById("desafio-card");
@@ -262,7 +262,7 @@ async function renderDesafioCard(){
     if(el.dataset.html === html) return;
     el.dataset.html = html; el.innerHTML = html;
   };
-  pintar(desafioEnMemoria() || { dia: diaProvisional(), jugaron: 0, mio: null });
+  pintar(desafioEnMemoria() || { dia: diaProvisional(), mio: null });
   const d = await traerDesafio();
   if(turno === turnoDesafio) pintar(d);
 }

@@ -78,6 +78,7 @@ const espera = (ms)=> new Promise(ok=> setTimeout(ok, ms));
 // Segundos que faltan para la medianoche de la Argentina (UTC−3, sin horario
 // de verano), cuando cambia el desafío del día.
 const hastaMedianoche = ()=> 86400 - Math.floor(Date.now() / 1000 - 3 * 3600) % 86400;
+const hoyAr = ()=> new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 
 const redirigir = (destino, cookies = [])=>{
   const h = new Headers({ Location: destino, "Cache-Control": "no-store" });
@@ -312,17 +313,19 @@ const RUTAS = {
   /* ============================================================
      DESAFÍO DEL DÍA
      ============================================================ */
-  // Las canciones de hoy (10 más 3 suplentes), desde dónde suena cada una y
-  // cuántas cuentas ya lo jugaron. Es lo mismo para todos: la CDN lo guarda un
-  // minuto, y nunca más allá de la medianoche, cuando cambia el desafío.
+  // Las canciones de hoy (10 más 3 suplentes) y desde dónde suena cada una. No
+  // cambia en todo el día y es lo mismo para todos: la CDN lo guarda hasta la
+  // medianoche. Lo pide cada visita al inicio, y cada consulta deja la base
+  // prendida 5 minutos (Neon cobra ese tiempo): por eso no lleva nada que
+  // cambie durante el día, como cuánta gente ya lo jugó.
   "GET /desafio": async ()=>{
     const d = (await sql()`
-      select d.dia::text as dia, d.videos, d.inicios,
-             (select count(*)::int from public.partidas_solo p where p.dia = d.dia) as jugaron
-      from public.desafio_del_dia() d`)[0];
+      select d.dia::text as dia, d.videos, d.inicios from public.desafio_del_dia() d`)[0];
     if(!d || !d.dia) return json({ dia: null });
-    const seg = Math.min(60, hastaMedianoche() - 5);
-    return seg > 0 ? publico(d, seg) : json(d);
+    // Si la medianoche pasó mientras contestaba la base, el que vino es el de
+    // ayer: guardado, quedaría todo el día.
+    const seg = hastaMedianoche() - 5;
+    return seg > 0 && d.dia === hoyAr() ? publico(d, seg) : json(d);
   },
   // Con sesión, cómo te fue en el de hoy ({ puntos, segundos }), o null.
   "GET /desafio/mio": async ({ req })=>{

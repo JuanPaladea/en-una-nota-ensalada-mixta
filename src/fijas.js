@@ -47,8 +47,8 @@ const FRESCO_MS = 60 * 1000;
 let conCuenta = ()=> false;
 export function conCuentaDesafio(fn){ conCuenta = fn; }
 
-// { dia, videos, inicios, jugaron, mio } o null si no hay base. Se vuelve a
-// pedir pasado un minuto (cambia cuánta gente lo jugó) o con forzar. Lo común
+// { dia, videos, inicios, mio } o null si no hay base. Se vuelve a pedir pasado
+// un minuto (pudo cambiar el día, o "mio" desde otro aparato) o con forzar. Lo común
 // (GET /desafio) sale de la CDN casi siempre; "mio" se pide aparte y solo con
 // cuenta (GET /desafio/mio).
 let enVuelo = null;      // el pedido en curso: el inicio se dibuja varias veces al arrancar y alcanza con uno
@@ -117,13 +117,12 @@ export function tarjetaDesafioHtml(d, racha, conCuenta){
   const mio = d.mio || desafioLocal(d.dia);
   const fecha = fechaCorta(d.dia);
   if(!mio){
-    const ya = d.jugaron ? ` · ya ${d.jugaron === 1 ? "lo jugó 1" : "lo jugaron " + d.jugaron}` : "";
     return `<button type="button" class="tarjeta desafio" onclick="jugarDesafio()">
         <span class="desafio-ic" aria-hidden="true">🗓️</span>
         <span class="grow">
           <span class="eyebrow">Desafío del día · ${fecha}</span>
           <span class="tarjeta-t">Las mismas 10 canciones para todos</span>
-          <span class="tarjeta-d">Una sola chance${ya}${racha > 1 ? " · llevás " + racha + " días seguidos" : ""}</span>
+          <span class="tarjeta-d">Una sola chance${racha > 1 ? " · llevás " + racha + " días seguidos" : ""}</span>
         </span>
         <span class="play-dot" aria-hidden="true">▶</span>
       </button>`;

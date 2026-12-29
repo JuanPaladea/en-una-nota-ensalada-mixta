@@ -507,13 +507,17 @@
             <p class="cafe-txt" id="cafecito-txt"></p>
             <!-- Solo en la compu (styles.css): en una juntada nadie paga desde la
                  notebook de otro, pero cualquiera escanea con su celular. Lleva
-                 al mismo link que el botón. -->
+                 a Cafecito, para que cada uno elija el monto. -->
             <div class="cafe-qr">
               <img src="/qr-cafecito.svg" alt="Código QR que lleva a cafecito.app/juanpaladea" width="104" height="104" loading="lazy" />
               <p id="cafe-qr-txt"></p>
             </div>
-            <a class="btn amber big" href="https://cafecito.app/juanpaladea" rel="noopener noreferrer" target="_blank"
-               data-cafecito="final">☕ Invitame un cafecito</a>
+            <!-- El link de Mercado Pago ya trae el monto: si cambia, hay que crear
+                 otro y cambiarlo también en src/cafecito.js. Quien quiera poner otra cosa, a Cafecito. -->
+            <a class="btn amber big" href="https://mpago.la/2WWkEpV" rel="noopener noreferrer" target="_blank"
+               data-cafecito="final_mp">$5.000 por Mercado Pago</a>
+            <a class="btn ghost" href="https://cafecito.app/juanpaladea" rel="noopener noreferrer" target="_blank"
+               data-cafecito="final">☕ Elegir otro monto en Cafecito</a>
           </section>
           <button type="button" class="linkish" onclick="shareGame('final')">🔗 Compartir solo el link del juego</button>
         </div>

@@ -17,8 +17,8 @@ import { armarFija, traerDesafio, desafioEnMemoria, diaProvisional, desafioLocal
 import { codigoDelLink } from "./ligas.js";
 import { abrirSala, cerrarSala, recuperarSala, salaActual, cambiaronEquipos, quitarDeSala, lugaresDeSala, ponerLugares, abrirPulsadores, cerrarPulsadores, invitacionHtml, pitido, salaDelLink, entrarASala } from "./sala.js";
 import { vigia, esIOS, quieto } from "./espera.js";
-import { cafeMini, tocaPedir, mirarCafecitos } from "./cafecito.js";
-import { animar, entrar, golpe, flotar, volar, cancelarVuelos, contar, fijar, temblar, papelitos, pastilla, indicadorTabs } from "./motion.js";
+import { cafeMini, tocaPedir, mirarCafecitos, esDelFinal } from "./cafecito.js";
+import { animar, entrar, golpe, hamacar, flotar, volar, cancelarVuelos, contar, fijar, temblar, papelitos, pastilla, indicadorTabs } from "./motion.js";
 
 /* ============================================================
    ESTADO
@@ -2558,12 +2558,13 @@ async function retar(btn){
 // cartel fijo al pie casi nadie lo tocaba). La tarjeta entera, solo en los
 // momentos altos y con un texto para cada uno: era la misma en todas las
 // partidas, cada persona la veía casi cinco veces y la tocaba 1 de cada 100.
-// En el resto de las partidas va una versión corta, con una frase que cambia:
-// solo el botón, en contorno, lo tocaban 5 de cada 1000.
-const FRASES_CHICO = [
-  (p, c)=> `Ya van <b>${c} canciones</b>, gratis y sin anuncios.`,
-  ()=> `Lo hago solo, en mis ratos libres. Un cafecito paga <b>canciones nuevas</b>.`,
-  (p)=> `<b>${p} partidas</b> sin un solo anuncio. Ayudame a que siga así.`,
+// Cada una abre con un gancho que sale de lo que acaba de pasar, no con "bancá
+// el proyecto". En el resto de las partidas va una versión corta, con un gancho
+// y una frase que cambian: solo el botón, en contorno, lo tocaban 5 de cada 1000.
+const GANCHOS_CHICO = [
+  (p, c)=> [`${plural(c, "canción", "canciones")}. $0.`, "Y ni un solo anuncio. Ayudame a que siga así."],
+  ()=> ["Que se corte la canción, no el juego", "Lo hago solo, en mis ratos libres."],
+  ()=> ["¿Faltó algún temazo?", "Tu aporte ayuda a sumar <b>canciones nuevas</b>."],
 ];
 const PARTIDAS_PARA_PEDIR = 1;
 const DESCANSO_PEDIDO = 3;   // partidas entre dos tarjetas enteras, salvo que toque un hito
@@ -2589,6 +2590,19 @@ function momentoCafecito(){
   }
   return hito ? "hito" : "";
 }
+// La taza se hamaca una vez, cuando la tarjeta entra en la pantalla: en el
+// celular queda abajo del marcador y, si se moviera al terminar, nadie la vería.
+let ojoTaza = null;
+function saludarTaza(caja){
+  if(ojoTaza) ojoTaza.disconnect();
+  if(!("IntersectionObserver" in window)) return;
+  ojoTaza = new IntersectionObserver(entradas=>{
+    if(!entradas.some(e=> e.isIntersecting)) return;
+    ojoTaza.disconnect();
+    hamacar(caja.querySelector(".cafe-ic"));
+  }, { threshold: .6 });
+  ojoTaza.observe(caja);
+}
 function pedirCafecito(){
   const caja = document.getElementById("cafecito-final");
   const mostrar = jugado.partidas >= PARTIDAS_PARA_PEDIR;
@@ -2600,28 +2614,31 @@ function pedirCafecito(){
   const momento = momentoCafecito();
   momentoPedido = momento || "chico";
   caja.classList.toggle("chico", !momento);
-  let titulo = "Bancá el proyecto", texto = FRASES_CHICO[p % FRASES_CHICO.length](p, c);
+  let [titulo, texto] = GANCHOS_CHICO[p % GANCHOS_CHICO.length](p, c);
   if(momento === "primera"){
-    titulo = solo ? "¿Te gustó?" : "¿Les gustó?";
-    texto = `Ya ${solo ? "jugaste" : "jugaron"} <b>1 partida</b> con <b>${plural(c, "canción", "canciones")}</b>. ` +
-      `Lo hago solo, en mis ratos libres: si ${solo ? "te divirtió" : "les sacó unas risas"}, un cafecito paga las canciones nuevas 💛`;
+    titulo = "Que se corte la canción, no el juego";
+    texto = `Lo hago solo, en mis ratos libres. Si ${solo ? "te divirtió" : "les sacó unas risas"}, ` +
+      `${solo ? "tu aporte ayuda" : "su aporte ayuda"} a sumar <b>canciones nuevas</b> 💛`;
   } else if(momento === "hito"){
-    titulo = `¡Ya van ${p} partidas!`;
-    texto = `<b>${p} partidas</b> y <b>${c} canciones</b>: ya ${solo ? "sos" : "son"} de la casa. ` +
-      `Lo hago solo, en mis ratos libres, y un cafecito es lo que lo mantiene vivo 💛`;
+    titulo = `${p} partidas. $0.`;
+    texto = `Y <b>${plural(c, "canción", "canciones")}</b> sin un solo anuncio: ya ${solo ? "sos" : "son"} de la casa. ` +
+      `Lo hago solo, y con esto lo ${solo ? "mantenés" : "mantienen"} vivo 💛`;
   } else if(momento === "record"){
-    titulo = "¡Rompiste tu récord!";
-    texto = `De <b>${recordPrevio}</b> a <b>${soloPuntos} puntos</b>. ` +
-      `Si el juego ya te viene acompañando, un cafecito paga las canciones nuevas 💛`;
+    titulo = `¡${soloPuntos} puntos! Esto se festeja`;
+    texto = `Tu récord era <b>${recordPrevio}</b>. Si el juego ya te viene acompañando, ` +
+      `ayudame a sumar canciones para el próximo 💛`;
   } else if(momento === "gano"){
-    titulo = "¿La están pasando bien?";
-    texto = `Ganó <b>${esc(ganadorUnico().name)}</b>. Esto lo hago solo, en mis ratos libres: ` +
-      `si entre todos ponen un cafecito, hay canciones nuevas para la próxima 💛`;
+    titulo = "El que pierde, invita";
+    const g = ganadorUnico(), otros = teams.filter(t=> t !== g);
+    texto = `Ganó <b>${esc(g.name)}</b>` +
+      (otros.length === 1 ? `, así que le toca a <b>${esc(otros[0].name)}</b>. ` : ": les toca a los demás. ") +
+      `Entre cinco son <b>$1.000 cada uno</b>, y ayudan a sumar canciones nuevas 💛`;
   }
   document.getElementById("cafe-final").textContent = titulo;
   document.getElementById("cafecito-txt").innerHTML = texto;
   document.getElementById("cafe-qr-txt").innerHTML = `<b>¿Más fácil desde el celu?</b>` +
     (solo ? "Escanealo con la cámara." : "Cualquiera de la juntada lo escanea con la cámara.");
+  saludarTaza(caja);
   if(momento){
     jugado.pedido = p;
     try{ save(LS_JUGADO, jugado); }catch(_){}
@@ -2798,7 +2815,8 @@ Object.assign(window, {
 });
 
 // Clics en Cafecito. Analytics ya cuenta los clics a otros sitios, pero no
-// distingue cuál de los dos botones fue ni si fue antes o después de jugar.
+// distingue cuál de los botones fue ni si fue antes o después de jugar. El de
+// $5.000 por Mercado Pago también entra acá, con desde "final_mp".
 document.addEventListener("click", (ev)=>{
   const a = ev.target.closest && ev.target.closest("a[data-cafecito]");
   if(!a) return;
@@ -2808,7 +2826,7 @@ document.addEventListener("click", (ev)=>{
     pantalla: pantalla ? pantalla.id.replace("s-","") : "",
     partidas: jugado.partidas,
     // en la pantalla final, qué pedido había a la vista (primera, hito, record, gano o chico)
-    ...(a.dataset.cafecito === "final" ? { momento: momentoPedido } : {}),
+    ...(esDelFinal(a.dataset.cafecito) ? { momento: momentoPedido } : {}),
   });
 });
 

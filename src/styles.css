@@ -285,13 +285,15 @@
     .cafecito:not(.chico) .cafe-qr{display:flex;gap:14px;align-items:center;border:1px solid rgba(255,203,46,.35);
       border-radius:14px;padding:10px;background:rgba(255,203,46,.05)}
   }
-  /* Las partidas que no son un momento alto: una frase y el botón, sin el
-     encabezado, para que la tarjeta entera vuelva a llamar la atención */
+  /* Las partidas que no son un momento alto: un gancho, una frase y los
+     botones, sin la taza ni el subtítulo, para que la tarjeta entera vuelva a llamar la atención */
   .cafecito.chico{border:1px solid rgba(255,203,46,.45);background:rgba(255,203,46,.06);box-shadow:none;padding:13px 14px;gap:10px}
-  .cafecito.chico .cafe-top{display:none}
+  .cafecito.chico :where(.cafe-ic,.cafe-sub){display:none}
+  .cafecito.chico .cafe-top{justify-content:center;text-align:center}
+  .cafecito.chico h3{font-size:20px;text-wrap:balance}
   .cafecito.chico .cafe-txt{text-align:center;font-size:14px;line-height:1.45}
   .cafecito.chico .btn{padding:12px 16px;font-size:16px;margin-top:0}
-  /* Un renglón: en la partida cada 5 canciones, en el ranking y en el pulsador (src/cafecito.js) */
+  /* Un renglón: en la partida cada 5 canciones, y en el ranking (src/cafecito.js) */
   .cafe-mini{display:flex;align-items:center;gap:10px;margin-top:8px;padding:9px 10px 9px 13px;border:1px solid rgba(255,203,46,.4);
     border-radius:14px;background:rgba(255,203,46,.06);color:var(--muted);font-size:13.5px;font-weight:700;line-height:1.3;
     text-align:left;text-decoration:none;transition:transform .16s var(--ease-out)}
@@ -299,6 +301,14 @@
   .cafe-mini span b{color:var(--paper)}
   .cafe-mini > b{flex:none;background:var(--amber);color:var(--ink);border-radius:999px;padding:6px 13px;font-size:13.5px}
   .cafe-mini:active{transform:scale(.98)}
+  /* En el pulsador: lejos del ¡YO! y con los links justos, para que no se toquen sin querer */
+  .cafe-puls{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);width:100%}
+  .cafe-puls p{flex:1 0 100%;margin:0;text-align:center;color:var(--muted);font-size:13.5px;font-weight:700}
+  .cafe-puls p b{color:var(--paper)}
+  .cafe-puls a{flex:1 1 auto;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,203,46,.45);color:var(--paper);
+    font-size:14.5px;font-weight:800;text-align:center;text-decoration:none;white-space:nowrap;transition:transform .16s var(--ease-out)}
+  .cafe-puls a.mp{background:var(--amber);border-color:var(--amber);color:var(--ink)}
+  .cafe-puls a:active{transform:scale(.97)}
   .pasos{display:none;list-style:none;padding:0;margin:0;grid-template-columns:repeat(3,1fr);gap:12px}
   .pasos li{border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:rgba(255,255,255,.02);color:var(--muted);font-size:14px;line-height:1.45}
   .pasos b{display:block;font-family:var(--f-display);font-size:20px;color:var(--paper);margin-bottom:2px}

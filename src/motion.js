@@ -35,6 +35,14 @@ export function golpe(el, color){
   animar(el, [{ transform: "scale(1)", easing: EASE_OUT }, pico, { transform: "scale(1)" }], { duration: 480 });
 }
 
+// Se hamaca una vez para llamar la atención. Vuelve al ángulo que tiene en styles.css.
+// Espera a que la tarjeta de la pantalla final termine de entrar.
+export function hamacar(el){
+  if(calmo()) return;
+  animar(el, [{}, { transform: "rotate(14deg) scale(1.12)", offset: .25 }, { transform: "rotate(-16deg) scale(1.12)", offset: .5 },
+    { transform: "rotate(5deg)", offset: .75 }, {}], { duration: 900, delay: 800, easing: EASE_IN_OUT });
+}
+
 // Un "+1" que sube desde el elemento y se desvanece
 export function flotar(ancla, texto, color){
   if(calmo() || !ancla || !document.body.animate) return;

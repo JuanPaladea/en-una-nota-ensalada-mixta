@@ -114,14 +114,17 @@ Después se **revela** la canción y el grupo decide si la pegó.
   solo en los **momentos altos**, con un texto para cada uno: la primera partida, los hitos
   (3, 5, 10 y cada 10 partidas), pasar un récord que ya se tenía en Un jugador y que gane
   un equipo con amigos. Entre dos tarjetas por récord o por ganador pasan al menos 3
-  partidas; en las demás va una versión corta: una frase que cambia y el botón. En la compu la tarjeta lleva
-  además un **QR** al mismo link (`public/qr-cafecito.svg`), para que cualquiera de la
+  partidas; en las demás va una versión corta: un gancho y una frase que cambian y los botones. El título es siempre
+  un gancho atado a lo que pasó ("El que pierde, invita", "10 partidas. $0."), no "Bancá el proyecto". Son dos: **$5.000 por
+  Mercado Pago**, un link de pago de monto fijo que saltea la página de Cafecito, y
+  Cafecito para elegir otro monto. En la compu la tarjeta lleva
+  además un **QR** a Cafecito (`public/qr-cafecito.svg`), para que cualquiera de la
   juntada lo escanee con su celular. Además hay una tarjeta en el inicio y en Mi cuenta que
   explica para qué es (playlists nuevas, dominio y hosting, cero anuncios), un botón en la
   barra de secciones y un renglón (`src/cafecito.js`) en el ranking, en los celulares que
-  hacen de pulsador y en la partida, cada 5 canciones y con la canción ya revelada. Se miden
+  hacen de pulsador (ahí también con el botón de $5.000 por Mercado Pago) y en la partida, cada 5 canciones y con la canción ya revelada. Se miden
   las veces que se ve (`cafecito_visto`) y los clics (`cafecito`), los dos con `desde`:
-  `final`, `inicio`, `cuenta`, `barra`, `ranking`, `pulsador` o `partida`. El `final` sale cada
+  `final`, `final_mp` y `pulsador_mp` (los de Mercado Pago, solo en los clics), `inicio`, `cuenta`, `barra`, `ranking`, `pulsador` o `partida`. El `final` sale cada
   vez que se muestra, con `momento` y si llevaba `qr`; los demás, una vez por visita y solo
   si llegaron a entrar en la pantalla. Lo que se escanea
   con el QR va directo a Cafecito y no se puede medir desde acá.
@@ -320,7 +323,7 @@ La medición está en `src/analytics.js` (ID de la propiedad al principio; vací
 | `preferencia_cambiada` | Se cambia "Restar un punto" | `resta_puntos`, `desde` (setup · cuenta) |
 | `historial_reiniciado` | Se reinicia el historial de sonadas | `canciones` |
 | `compartir` | Link del juego o imagen del resultado | `que` (link · resultado), `desde`, `resultado`, `canciones`, `modo_juego` |
-| `cafecito_visto` / `cafecito` | Se vio un pedido / clic en un botón | `desde` y, en el del final, `partidas`, `canciones`, `momento` (primera · hito · record · gano · chico), `qr` (si · no) / `desde`, `pantalla`, `partidas`, `momento` (solo desde `final`) |
+| `cafecito_visto` / `cafecito` | Se vio un pedido / clic en un botón | `desde` y, en el del final, `partidas`, `canciones`, `momento` (primera · hito · record · gano · chico), `qr` (si · no) / `desde`, `pantalla`, `partidas`, `momento` (solo desde `final` y `final_mp`) |
 | `comentario` | Se manda el formulario | `estado` (enviado · error) |
 | `pedido` | Formulario de partidas personalizadas | `accion` (empezar · enviado · error) y, al enviarlo, `evento` (qué festejan) |
 | `desafio` | Desafío del día | `accion` (empezar · terminar), `puntos`, `canciones` |

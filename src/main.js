@@ -14,6 +14,7 @@ import { api, apiSuave } from "./api.js";
 import { estadisticas, logrosNuevos, logroNuevoHtml } from "./logros.js";
 import { armarFija, traerDesafio, desafioEnMemoria, diaProvisional, desafioLocal, guardarDesafioLocal, rachaDesafio, tarjetaDesafioHtml, fechaCorta,
   traerDuelo, crearDuelo, anotarDuelo, dueloLocal, nombreParaDuelo, rivalDe, tablaDueloHtml, veredicto, LINK_DUELO } from "./fijas.js";
+import { esCodigoMedida, traerMedida, medidaHtml, tarjetaMedidaHtml } from "./medida.js";
 import { codigoDelLink } from "./ligas.js";
 import { abrirSala, cerrarSala, recuperarSala, salaActual, cambiaronEquipos, quitarDeSala, lugaresDeSala, ponerLugares, abrirPulsadores, cerrarPulsadores, invitacionHtml, pitido, salaDelLink, entrarASala } from "./sala.js";
 import { vigia, esIOS, quieto } from "./espera.js";
@@ -70,6 +71,11 @@ let adivina = load(LS_ADIVINA, "titulo") === "artista" ? "artista" : "titulo";
 let decadas = new Set(ultima && Array.isArray(ultima.decadas) ? ultima.decadas.filter(d=> DECADAS.some(x=> x[0]===d)) : []);
 // Partida con las canciones fijas (el desafío del día o un duelo): ver fijas.js
 let fija = null;          // { tipo, total, canciones, suplentes, dia | id, modo }
+// La partida a medida del link ?partida= (medida.js) y si es la que se está
+// armando o jugando. No se guarda en el navegador: vive en la dirección.
+let medida = null;        // { codigo, estado, nombre, canciones }
+let conMedida = false;
+let maxAntesDeMedida = null;   // la cantidad de canciones elegida antes, para dejarla como estaba
 let partidasLocales = load(LS_PARTIDAS, []);   // [{ canciones, segundos, puntos, jugada, videos, genero, modo, dia }], más nuevas primero
 if(!Array.isArray(partidasLocales)) partidasLocales = [];
 
@@ -244,6 +250,7 @@ function renderInicio(){
   document.getElementById("hola").textContent = u
     ? "Hola, " + u.nombre.split(" ")[0]
     : "El juego para cantar con amigos";
+  document.getElementById("medida-card").innerHTML = tarjetaMedidaHtml(medida);
   renderDesafioCard();
   renderRetomar();
   renderRepetir();
@@ -282,6 +289,7 @@ function guardarEnCurso(){
       // la que está sonando no cuenta: al retomar se sortea otra
       sonadas: played.filter(k=> !currentSong || k!==currentSong.key),
       generos: [...selectedGenres], decadas: [...decadas], canciones: opts.maxSongs,
+      partida: conMedida ? medida.codigo : null,
       inicio: inicioPartida, cuando: Date.now(),
       sala: lugaresDeSala(teams.length),     // de qué equipo es cada celular
     }));
@@ -298,12 +306,13 @@ function partidaEnCurso(){
 }
 function renderRetomar(){
   const el = document.getElementById("retomar");
-  if(!el) return;
-  const p = partidaEnCurso();
-  if(!p){ el.innerHTML = ""; return; }
+  if(el) el.innerHTML = retomarHtml(partidaEnCurso());
+}
+function retomarHtml(p){
+  if(!p) return "";
   const marcador = p.equipos.slice(0, 3).map(t=> `${esc(String(t.name).slice(0, 20))} ${Number(t.score) || 0}`).join(" · ")
     + (p.equipos.length > 3 ? " · …" : "");
-  el.innerHTML = `<button type="button" class="tarjeta" onclick="retomarPartida()">
+  return `<button type="button" class="tarjeta" onclick="retomarPartida()">
       <span class="grow">
         <span class="eyebrow" style="color:var(--lime)">Retomar la partida</span>
         <span class="tarjeta-t">${marcador}</span>
@@ -312,10 +321,16 @@ function renderRetomar(){
       <span class="play-dot" aria-hidden="true">▶</span>
     </button>`;
 }
-function retomarPartida(){
+async function retomarPartida(){
   const p = partidaEnCurso();
   if(!p) { renderRetomar(); return; }
+  if(p.partida && !(medida && medida.codigo===p.partida && medida.estado==="lista")){
+    const m = await traerMedida(p.partida);
+    if(m.estado!=="lista"){ alert("No pudimos abrir tu partida. Revisá la conexión y probá de nuevo."); return; }
+    medida = m;
+  }
   soltarFija();
+  if(p.partida) usarMedida();
   clearTimeout(siguienteTimer); cerrando = false;
   setModo("grupo");
   selectedGenres = new Set(p.generos);
@@ -463,7 +478,7 @@ function renderCuentaLocal(){
    ============================================================ */
 // Desde las tarjetas del inicio o desde "Jugar un jugador" del ranking. Con
 // partida_iniciada da cuántos arman la partida y no la arrancan.
-function elegirModo(m){
+function elegirModo(m = modo){
   soltarFija();
   setModo(m);
   track("armar_partida", { modo_juego: modo, desde: sinS(pantalla) });
@@ -486,8 +501,49 @@ function abrirConGeneros(lista, m){
   show("s-setup");
   return true;
 }
+/* ---- Partida a medida ----
+   El link ?partida=… abre Armar partida con la playlist del festejo en el
+   lugar de los géneros. Lo demás (equipos, pulsadores, modo) es lo de siempre,
+   y lo elegido para las otras partidas queda como estaba. */
+function usarMedida(){
+  if(!conMedida) maxAntesDeMedida = opts.maxSongs;
+  conMedida = true;
+  opts.maxSongs = 0;       // todas las que se eligieron
+}
+function soltarMedida(){
+  if(!conMedida) return;
+  conMedida = false;
+  opts.maxSongs = maxAntesDeMedida;
+}
+async function abrirMedida(codigo){
+  soltarFija();
+  const lista = medida && medida.codigo===codigo && medida.estado==="lista";
+  if(!lista) medida = { codigo, estado: "cargando", canciones: [] };
+  usarMedida();
+  setModo("grupo");
+  show("s-setup");
+  if(!lista){
+    const m = await traerMedida(codigo);
+    // Mientras cargaba pudo irse a otro lado: queda lista para volver desde el inicio
+    medida = m;
+    if(pantalla==="s-inicio") renderInicio();
+    if(!conMedida || pantalla!=="s-setup") return;
+    renderSetup();
+    entrar(document.getElementById("medida-box"), 12, 260);
+    hamacar(document.querySelector("#medida-box .medida-ic"));
+  }
+  track("partida_medida", { accion: medida.estado==="lista" ? "abrir" : medida.estado, canciones: medida.canciones.length });
+}
+function renderMedida(){
+  const box = document.getElementById("medida-box");
+  box.hidden = !conMedida;
+  document.getElementById("gen-box").hidden = conMedida;
+  if(!conMedida){ box.innerHTML = ""; return; }
+  const p = partidaEnCurso();
+  box.innerHTML = medidaHtml(medida, p && p.partida===medida.codigo ? retomarHtml(p) : "");
+}
 function renderSetup(){
-  renderGenres(); renderDecadas(); renderTeams(); renderMaxSongs(); renderAdivina();
+  renderMedida(); renderGenres(); renderDecadas(); renderTeams(); renderMaxSongs(); renderAdivina();
   renderPulsadores(); syncPenalty(); updatePoolWarn();
 }
 /* ---- Décadas ----
@@ -607,7 +663,13 @@ function renderMaxSongs(){
     el.innerHTML = OPCIONES_CANCIONES.map(n=>
       `<button type="button" data-n="${n}" onclick="setMaxSongs(${n})"${n ? "" : ' aria-label="Sin límite"'}>${n || "∞"}</button>`).join("");
   }
-  el.querySelectorAll("button").forEach(b=> b.setAttribute("aria-pressed", String(Number(b.dataset.n) === opts.maxSongs)));
+  el.querySelectorAll("button").forEach(b=>{
+    const n = Number(b.dataset.n);
+    b.setAttribute("aria-pressed", String(n === opts.maxSongs));
+    // En una partida a medida, solo las cantidades que alcanza a cubrir su playlist
+    b.hidden = conMedida && n >= medida.canciones.length && n > 0;
+    if(!n) b.textContent = conMedida ? "Todas" : "∞";
+  });
   pastilla(el);
 }
 function setMaxSongs(n){
@@ -683,6 +745,7 @@ function removeTeam(i){
 // que los audios (antes se mezclaban siempre, y no se podía jugar solo con
 // ellas ni sin ellas). Las décadas filtran solo las playlists precargadas.
 function buildPool(){
+  if(conMedida){ pool = medida.canciones.slice(); return; }
   pool = [];
   allSongs().forEach(s=>{
     const propia = s.local || s.gid==="custom";
@@ -701,6 +764,8 @@ function updatePoolWarn(){
   buildPool();
   const el=document.getElementById("pool-warn");
   const info=document.getElementById("pool-info");
+  document.getElementById("jugar-btn").disabled = conMedida && !pool.length;
+  if(conMedida){ el.innerHTML = ""; info.textContent = ""; return; }
   const n = selectedGenres.size;
   document.getElementById("gen-info").textContent = n ? "· " + plural(n, "elegido", "elegidos") : "";
   document.getElementById("gen-todos").textContent =
@@ -1304,7 +1369,7 @@ let origenPartida="nueva";
 // adivina. En el desafío y los duelos, además, cuál es.
 function datosPartida(){
   if(fija) return { modo: modoAdivina(), ...(fija.tipo==="desafio" ? { dia: fija.dia } : { duelo: fija.id }) };
-  const unico = selectedGenres.size===1 ? [...selectedGenres][0] : null;
+  const unico = !conMedida && selectedGenres.size===1 ? [...selectedGenres][0] : null;
   return { modo: adivina, genero: unico && GENRES.some(g=> g.id===unico) ? unico : null };
 }
 // Qué se escribe en esta partida: en el desafío siempre el título, en un
@@ -1314,8 +1379,9 @@ function modoAdivina(){ return fija ? (fija.modo === "artista" ? "artista" : "ti
 function limite(){ return fija ? fija.total : opts.maxSongs; }
 
 function startGame(origen){
-  if(selectedGenres.size===0){ alert("Elegí al menos un género."); return; }
+  if(!conMedida && selectedGenres.size===0){ alert("Elegí al menos un género."); return; }
   buildPool();
+  if(conMedida && !pool.length) return;       // todavía está cargando
   if(pool.length===0){ alert("No hay canciones para jugar. Entrá a 📂 Mis canciones y cargá tus audios o pegá links de YouTube."); return; }
   fija = null; modoAntesDeFija = null;
   clearTimeout(siguienteTimer); cerrando = false;
@@ -1329,8 +1395,10 @@ function startGame(origen){
     saveTeams();   // los nombres quedan guardados para la próxima partida
   }
   opts.noRepeat = true;   // siempre: no se repiten canciones en una partida
-  ultima = { modo, generos:[...selectedGenres], canciones:opts.maxSongs, decadas:[...decadas] };
-  try{ save(LS_ULTIMA, ultima); }catch(_){}
+  if(!conMedida){
+    ultima = { modo, generos:[...selectedGenres], canciones:opts.maxSongs, decadas:[...decadas] };
+    try{ save(LS_ULTIMA, ultima); }catch(_){}
+  }
   limpiarMarcador();
   // con amigos, en la compu ancha el marcador va al costado (lo hace el CSS)
   document.getElementById("s-game").classList.toggle("grupo", modo==='grupo');
@@ -1341,13 +1409,14 @@ function startGame(origen){
   track("partida_iniciada", {
     modo_juego: modo,
     origen: origenPartida,
-    generos: [...selectedGenres].join(","),
-    cantidad_generos: selectedGenres.size,
+    ...(conMedida ? { tipo: "medida" } : {}),
+    generos: conMedida ? "medida" : [...selectedGenres].join(","),
+    cantidad_generos: conMedida ? 1 : selectedGenres.size,
     equipos: modo==='solo' ? 1 : teams.length,
     canciones_por_partida: opts.maxSongs,
     resta_puntos: modo==='grupo' && opts.penalty,
     canciones_disponibles: pool.length,
-    decadas: [...decadas].sort().join(",") || "todas",
+    decadas: !conMedida && [...decadas].sort().join(",") || "todas",
     adivina: modo==='solo' ? adivina : "",
     pulsadores: modo==='grupo' && Boolean(salaActual()),
     sala: modo==='grupo' && salaActual() ? salaActual().codigo : "",
@@ -1361,6 +1430,7 @@ function startGame(origen){
    guardado, los géneros y la cantidad quedan como estaban. */
 let modoAntesDeFija = null;
 function empezarFija(f){
+  soltarMedida();
   if(!fija) modoAntesDeFija = modo;
   fija = f;
   modo = 'solo';
@@ -1381,6 +1451,7 @@ function empezarFija(f){
 }
 // Se vuelve a lo de siempre (al salir al inicio o al armar una partida común)
 function soltarFija(){
+  soltarMedida();
   if(!fija) return;
   fija = null;
   if(modoAntesDeFija){ modo = modoAntesDeFija; modoAntesDeFija = null; }
@@ -1463,6 +1534,8 @@ async function compartirDuelo(id, btn, texto){
 // el límite elegido: nunca el tamaño de la playlist, para no dar pistas de
 // cuántas canciones tiene. 0 = sin límite, el contador va sin total.
 function totalSongs(){
+  // En una partida a medida se sabe cuántas son: lo dice la pantalla de armarla
+  if(conMedida) return limite() || medida.canciones.length;
   return limite();
 }
 
@@ -1924,7 +1997,7 @@ function resetSolo(){ soloPuntos = 0; soloResultados = []; soloInicios = []; sol
 // la comprobación del título o del artista están en titulos.js.
 let listaArtistas = [];    // artistas para autocompletar en el modo artista [{t, a:"", nt, na}]
 function prepararCatalogo(){
-  catalogo = armarCatalogo(allSongs(), RELLENO);
+  catalogo = armarCatalogo(conMedida ? allSongs().concat(medida.canciones) : allSongs(), RELLENO);
   listaArtistas = armarArtistas(catalogo);
 }
 function renderSugerencias(q){
@@ -1982,7 +2055,7 @@ const MAX_PISTAS = 2;
 const ORDEN_PISTAS = { titulo: ["genero", "artista"], artista: ["genero", "inicial"] };
 function hayPista(){
   const s = currentSong;
-  return modo==='solo' && phase==='decide' && s && !s.local && s.gid!=="custom"
+  return modo==='solo' && phase==='decide' && s && !s.local && s.gid!=="custom" && s.gid!=="medida"
     && pistas.length < MAX_PISTAS && segundos < MAX_SEGUNDOS;
 }
 function pedirPista(){
@@ -2371,9 +2444,9 @@ function endGame(reason){
   const desafio = fija && fija.tipo==="desafio", duelo = fija && fija.tipo==="duelo";
   document.getElementById("res-titulo").textContent = desafio ? "¡Desafío de hoy, listo!"
     : duelo ? "¡Duelo jugado!"
-    : reason==='agotada' ? "¡Se acabaron las canciones!" : "¡Terminó la partida!";
+    : reason==='agotada' && !conMedida ? "¡Se acabaron las canciones!" : "¡Terminó la partida!";
   document.getElementById("res-sub").textContent =
-    (desafio ? "Desafío del día · " + fechaCorta(fija.dia) : duelo ? "Duelo" : solo ? "Un jugador" : "Con amigos")
+    (desafio ? "Desafío del día · " + fechaCorta(fija.dia) : duelo ? "Duelo" : conMedida ? medida.nombre : solo ? "Un jugador" : "Con amigos")
     + " · " + plural(lastGameSongs, "canción", "canciones");
   // El desafío y los duelos se juegan una sola vez: no hay "otra vez"
   const otra = document.getElementById("rematch-btn");
@@ -2811,7 +2884,7 @@ Object.assign(window, {
   onGuessInput, onGuessKey, guessSong, noSe,
   // desafío del día, duelos, décadas, pistas, pulsadores, reportes y listas
   jugarDesafio, jugarDuelo, compartirDuelo, retar, toggleDecada, todasLasDecadas,
-  setAdivina, setPulsadores, pedirPista, abrirReporte, reportar, compartirLista,
+  abrirMedida, setAdivina, setPulsadores, pedirPista, abrirReporte, reportar, compartirLista,
 });
 
 // Clics en Cafecito. Analytics ya cuenta los clics a otros sitios, pero no
@@ -2866,13 +2939,15 @@ function boot(){
   show("s-inicio");
   mirarCafecitos();
   // Links que abren algo: ?sala= (el pulsador de un celular), ?duelo=, ?lista=
-  // y ?liga= (la toma cuenta.js cuando hay sesión). Se sacan de la barra.
+  // y ?liga= (la toma cuenta.js cuando hay sesión). Se sacan de la barra. La
+  // excepción es ?partida= (una partida a medida): queda, así recargar o
+  // guardar la página vuelve a la misma partida.
   codigoDelLink();
   const sala = salaDelLink();
   // Se recargó la pantalla que maneja la partida: la sala sigue abierta
   if(sala === null && recuperarSala(pulsadoresCortados)) renderPulsadores();
   const q = new URLSearchParams(location.search);
-  const duelo = q.get("duelo"), lista = q.get("lista");
+  const duelo = q.get("duelo"), lista = q.get("lista"), partida = q.get("partida");
   const genero = q.get("genero"), modoLink = q.get("modo");
   // ?de= dice qué link se compartió: analytics.js ya lo leyó, no tiene que
   // quedar en la barra (si no, viaja en el próximo link que se copie de ahí)
@@ -2884,6 +2959,7 @@ function boot(){
   if(sala !== null){ show("s-pulsador"); entrarASala(sala); }
   else if(duelo && /^[a-z0-9]{8}$/.test(duelo)) abrirDuelo(duelo);
   else if(lista && /^[a-z0-9]{8}$/.test(lista)) importarLista(lista);
+  else if(esCodigoMedida(partida)) abrirMedida(partida);
   else if(genero) abrirConGeneros(genero, modoLink);
   // La entrada escalonada del inicio ya terminó: que no se repita al volver
   setTimeout(()=> document.body.classList.remove("estreno"), 1500);

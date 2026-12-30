@@ -19,6 +19,19 @@
 .tarjeta.desafio .sqs{margin:6px 0 4px}
 .tarjeta.desafio .play-dot{background:var(--amber)}
 
+/* ---------- Partida a medida (medida.js) ---------- */
+#medida-card{order:-1}
+#medida-card:empty{display:none}
+.medida{display:grid;justify-items:center;gap:6px;text-align:center;padding:26px 20px;border-radius:22px;
+  border:1.5px solid rgba(255,203,46,.55);background:linear-gradient(180deg,#3a2466,var(--card2))}
+.medida-ic{font-size:46px;line-height:1;margin-bottom:4px}
+.medida-t{margin:0;font-family:var(--f-display);font-weight:800;font-size:clamp(26px,7vw,34px);line-height:1.1;overflow-wrap:anywhere;text-wrap:balance}
+.medida-d{margin:4px 0 0;color:var(--muted);font-weight:700;font-size:15px;max-width:34ch;text-wrap:pretty}
+.medida-d b{color:var(--paper)}
+.medida .btn{margin-top:10px}
+#medida-box .tarjeta{margin-top:12px}
+.medida-otra{display:block;margin:10px auto 0}
+
 /* ---------- Armar partida ---------- */
 /* Décadas: se pueden elegir varias, así que son fichas como las de los géneros
    (magenta al elegirlas) y no un selector de una sola opción */

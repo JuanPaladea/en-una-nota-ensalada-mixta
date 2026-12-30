@@ -110,6 +110,8 @@
         <div class="inicio-main">
           <!-- El desafío del día: las mismas 10 canciones para todos (lo arma renderDesafioCard en main.js) -->
           <div id="desafio-card"></div>
+          <!-- Si se entró por el link de una partida a medida, para volver a ella (src/medida.js) -->
+          <div id="medida-card"></div>
           <div class="modes">
             <button type="button" class="mode mode-grupo" onclick="elegirModo('grupo')">
               <span class="mode-ic" aria-hidden="true">👥</span>
@@ -180,6 +182,9 @@
       </div>
       <div class="armar">
         <div class="armar-gen">
+          <!-- Partida a medida (?partida=…): va en el lugar de los géneros -->
+          <div id="medida-box" hidden></div>
+          <div id="gen-box">
           <div class="lbl"><span>Géneros <span class="lbl-info" id="gen-info"></span></span>
             <button type="button" class="lbl-acc" id="gen-todos" onclick="toggleTodos()">Elegir todos</button></div>
           <div id="genres" class="genres"></div>
@@ -188,6 +193,7 @@
           <div class="lbl"><span>Décadas <span class="lbl-info" id="dec-info">· todas</span></span>
             <button type="button" class="lbl-acc" id="dec-todas" onclick="todasLasDecadas()" hidden>Todas</button></div>
           <div class="decadas" id="decadas" role="group" aria-label="Décadas"></div>
+          </div>
         </div>
 
         <div class="armar-opc">
@@ -236,7 +242,7 @@
 
           <div id="pool-warn"></div>
           <div class="dock">
-            <button type="button" class="btn mag big" onclick="startGame()">▶ ¡A jugar!</button>
+            <button type="button" class="btn mag big" id="jugar-btn" onclick="startGame()">▶ ¡A jugar!</button>
             <p class="dock-info" id="pool-info" role="status"></p>
           </div>
         </div>

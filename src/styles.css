@@ -201,7 +201,7 @@
   a.back{text-decoration:none}
   .lbl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-weight:900;font-size:12px;
     letter-spacing:.12em;text-transform:uppercase;color:var(--amber);margin:22px 0 9px}
-  .armar-gen > .lbl:first-child,.armar-opc > .lbl:first-child{margin-top:0}
+  #gen-box > .lbl:first-child,.armar-opc > .lbl:first-child{margin-top:0}
   .lbl-info{letter-spacing:0;text-transform:none;color:var(--muted);font-weight:700;font-size:13px;margin-left:4px}
   .lbl-acc{background:none;border:0;color:var(--cyan);font:inherit;font-weight:800;letter-spacing:0;text-transform:none;
     font-size:13.5px;cursor:pointer;padding:0;white-space:nowrap}

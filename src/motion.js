@@ -191,7 +191,7 @@ export function papelitos(){
 // separación), así que no hay que medir nada ni escuchar el resize.
 export function pastilla(seg){
   if(!seg) return;
-  const botones = [...seg.querySelectorAll("button")];
+  const botones = [...seg.querySelectorAll("button:not([hidden])")];
   const i = botones.findIndex(b=> b.getAttribute("aria-pressed") === "true");
   let p = seg.querySelector(".seg-pill");
   if(!p){

@@ -146,8 +146,11 @@ Después se **revela** la canción y el grupo decide si la pegó.
 - **Partidas personalizadas** (`/partidas-personalizadas/`): explica el servicio (armar la lista de un festejo y
   ayudar a prepararla) y tiene un formulario de pedido que va a `/api/mensaje` (formulario
   `partidas-personalizadas`). Se cobra el armado, nunca escuchar las canciones. La arma `scripts/paginas.mjs` y
-  el envío es `src/pedido.js`. Se entrega con lo que ya hay: Mis canciones → Compartir esta lista por link
-  (hasta 150 canciones).
+  el envío es `src/pedido.js`. Se entrega con un link
+  (`?partida=…`, `src/medida.js`) que abre Armar partida con la playlist del festejo ya puesta y sin mostrar los
+  títulos. Las canciones salen de la base cada vez: no se guarda nada en el navegador y anda en cualquier aparato.
+  Para crearla: Mis canciones → Compartir esta lista por link (hasta 150 canciones), y en ese link cambiar
+  `?lista=` por `?partida=` (es la misma tabla). Un jugador con una partida a medida no suma al ranking.
 - **Comentarios**: formulario en Mi cuenta → Ayuda (comentario + nombre y mail opcionales) que va a
   `/api/mensaje`: queda en la base (`mensajes`) y avisa por mail. Se manda sin recargar la página; si el
   envío falla (por ejemplo con `npm run dev`, donde no hay `/api`) lo escrito queda para probar de nuevo.
@@ -201,6 +204,7 @@ ranking descartaría.
 │   ├── motion.js        # animaciones que no salen solo con CSS (marcador, papelitos, indicadores)
 │   ├── api.js           # la llamada a /api que usan todos los que guardan algo fuera del navegador
 │   ├── fijas.js         # desafío del día y duelos: partidas con las canciones fijas
+│   ├── medida.js        # partidas a medida: el link que abre una playlist armada para un festejo
 │   ├── logros.js        # estadísticas y logros, calculados de las partidas
 │   ├── ligas.js         # ligas privadas (un ranking entre amigos)
 │   ├── sala.js          # pulsadores: la sala y el botón ¡YO! de cada celular
@@ -326,6 +330,7 @@ La medición está en `src/analytics.js` (ID de la propiedad al principio; vací
 | `cafecito_visto` / `cafecito` | Se vio un pedido / clic en un botón | `desde` y, en el del final, `partidas`, `canciones`, `momento` (primera · hito · record · gano · chico), `qr` (si · no) / `desde`, `pantalla`, `partidas`, `momento` (solo desde `final` y `final_mp`) |
 | `comentario` | Se manda el formulario | `estado` (enviado · error) |
 | `pedido` | Formulario de partidas personalizadas | `accion` (empezar · enviado · error) y, al enviarlo, `evento` (qué festejan) |
+| `partida_medida` | Se abre el link de una partida a medida | `accion` (abrir · no: el código no existe · error: sin red), `canciones` |
 | `desafio` | Desafío del día | `accion` (empezar · terminar), `puntos`, `canciones` |
 | `duelo` | Duelos por link | `accion` (ver · empezar · terminar · crear), `jugado`, `jugaron`, `gano`, `puntos`, `canciones` |
 | `logro` | La partida destrabó logros | `logros` (los ids, separados por coma) |
@@ -335,7 +340,7 @@ La medición está en `src/analytics.js` (ID de la propiedad al principio; vací
 | `sala` | Pulsadores | `accion` (abrir · compartir · entrar · pulsar · pulso), `estado`, `equipos`, `numero` |
 | `cancion_reportada` | Se reporta una canción | `motivo`, `video`, `cancion` |
 
-`partida_iniciada` suma `tipo` (desafio · duelo), `decadas`, `adivina` y `pulsadores`;
+`partida_iniciada` suma `tipo` (desafio · duelo · medida), `decadas`, `adivina` y `pulsadores`;
 `solo_respuesta`, `pistas` y `adivina`; `ranking_visto`, `genero` y `liga`; `mis_canciones`, las
 acciones `lista_compartida` y `lista_importada`; `compartir`, `que: duelo`; y `preferencia_cambiada`,
 `adivina`.

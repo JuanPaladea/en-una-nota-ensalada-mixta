@@ -143,7 +143,9 @@ function marcarPendiente(desde){
 function entrar(desde){
   track("cuenta", { accion: "entrar", desde });
   marcarPendiente(desde);
-  location.href = "/api/auth/entrar?vuelta=" + encodeURIComponent(location.pathname);
+  // Si vino por una partida a medida, vuelve a ella
+  const partida = new URLSearchParams(location.search).get("partida");
+  location.href = "/api/auth/entrar?vuelta=" + encodeURIComponent(location.pathname + (partida ? "?partida=" + encodeURIComponent(partida) : ""));
 }
 
 /* El botón de Google (Google Identity Services): abre la ventanita de Google
